@@ -272,12 +272,6 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
         allow(Irasutoya::Cli::Illustration).to receive(:random_url).and_return(page_url) if command == 'random'
       end
 
-      it 'reports the HTTP status without terminal controls from the reason phrase' do
-        respond(path, Net::HTTPServiceUnavailable.new('1.1', '503', "Service\tUnavailable\e[2J"))
-
-        expect_cli_error(command, args, 'HTTP 503')
-      end
-
       it 'reports a read timeout as a CLI error' do
         allow(respond(path)).to receive(:read_body).and_raise(Net::ReadTimeout)
 
@@ -292,12 +286,29 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
     end
   end
 
+  {
+    'search' => ['/search?q=cat', Net::HTTPServiceUnavailable.new('1.1', '503', "Service\tUnavailable\e[2J"),
+                 'HTTP 503'],
+    'random' => ['/cat.html', Net::HTTPNotFound.new('1.1', '404', "Not\tFound\e[2J"), 'HTTP 404'],
+    'download' => ['/cat.html', Net::HTTPNotFound.new('1.1', '404', 'Not Found'), 'HTTP 404']
+  }.each do |command, (path, error_response, diagnostic)|
+    it "reports an HTTP error from #{command} as a CLI error without a JSON Lines record" do
+      args = { 'search' => %w[search cat --jsonl], 'random' => %w[random --jsonl],
+               'download' => ['download', page_url, '--output', 'unused'] }.fetch(command)
+      allow(Irasutoya::Cli::Illustration).to receive(:random_url).and_return(page_url) if command == 'random'
+      response = respond(path, error_response)
+      expect(response).not_to receive(:read_body)
+
+      expect_cli_error(command, args, "#{diagnostic} for https://#{host}#{path}")
+    end
+  end
+
   it 'does not read an error response body' do
     response = respond('/cat.html', Net::HTTPNotFound.new('1.1', '404', 'Not Found'))
     expect(response).not_to receive(:read_body)
 
     expect { Irasutoya::Cli::Illustration.fetch_page_and_parse(page_url) }
-      .to raise_error(OpenURI::HTTPError, 'HTTP 404')
+      .to raise_error(OpenURI::HTTPError, "HTTP 404 for #{page_url}")
   end
 
   it 'follows a relative redirect without reading its body' do
