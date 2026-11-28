@@ -5,8 +5,9 @@ module Irasutoya
     class ProcessCapture
       READ_BYTES = 16 * 1024
 
-      def initialize(timeout)
+      def initialize(timeout, renderer:)
         @deadline = monotonic_time + timeout
+        @renderer = renderer
       end
 
       def capture(args, max_bytes, **)
@@ -65,11 +66,11 @@ module Irasutoya
       end
 
       def deadline_exceeded
-        raise TerminalImage::UnsupportedFormat, 'ImageMagick preview deadline exceeded'
+        raise TerminalImage::UnsupportedFormat, "#{@renderer} preview deadline exceeded"
       end
 
       def output_limit_exceeded(max_bytes)
-        raise TerminalImage::UnsupportedFormat, "ImageMagick output exceeds the #{max_bytes}-byte preview limit"
+        raise TerminalImage::UnsupportedFormat, "#{@renderer} output exceeds the #{max_bytes}-byte preview limit"
       end
     end
   end
