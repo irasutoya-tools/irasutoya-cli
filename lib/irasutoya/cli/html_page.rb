@@ -108,9 +108,8 @@ module Irasutoya
 
         origin = [uri.scheme, uri.hostname.downcase, uri.port]
         http = sessions.fetch(origin) { Net::HTTP.start(uri.hostname, uri.port, **options) }
-        result = yield http
-        completed = true
-        result
+        completed = false
+        yield(http).tap { completed = true }
       ensure
         sessions&.discard(origin) unless completed
       end
