@@ -88,7 +88,7 @@ module Irasutoya
           return response if REDIRECT_CODES.include?(response.code)
 
           unless response.is_a?(Net::HTTPSuccess)
-            raise OpenURI::HTTPError.new("#{response.code} #{response.message}", nil)
+            raise OpenURI::HTTPError.new("#{response.code} #{response.message} for #{uri}", nil)
           end
 
           yield response, http
