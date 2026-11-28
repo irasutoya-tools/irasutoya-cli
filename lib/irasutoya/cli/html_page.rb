@@ -39,9 +39,7 @@ module Irasutoya
       def parse_show_page(document:)
         if document.url
           base = URI.parse(document.url)
-          document.css('.entry img[src]').each do |image|
-            image['src'] = resolve_image_source(base, image['src'])
-          end
+          document.css('.entry img[src]').each { |image| image['src'] = resolve_image_source(base, image['src']) }
         end
 
         super
