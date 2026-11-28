@@ -40,6 +40,7 @@ module Irasutoya
           feed = decode_random_feed(fetch_random_feed(1))
           count = feed_count(feed)
           raise FeedError, 'Random selection feed has no entries' if count.zero?
+          raise FeedError, 'Random selection feed response has no usable total result count' if count.negative?
 
           index = Random.rand(count) + 1
           feed = decode_random_feed(fetch_random_feed(index)) unless index == 1

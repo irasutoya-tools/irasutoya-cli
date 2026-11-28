@@ -118,6 +118,13 @@ RSpec.describe 'Random selection feed' do
     expect_feed_failure(%w[random --jsonl], "Random selection feed has no entries\n")
   end
 
+  it 'rejects a negative total result count before drawing an index' do
+    stub_count_only(count: -1)
+    expect(Random).not_to receive(:rand)
+
+    expect_feed_failure(%w[random --jsonl], "Random selection feed response has no usable total result count\n")
+  end
+
   context 'when the feed returns HTTP 503' do
     let(:feed) { Net::HTTPServiceUnavailable.new('1.1', '503', 'Service Unavailable') }
 
