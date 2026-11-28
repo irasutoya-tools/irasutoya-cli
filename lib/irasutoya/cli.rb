@@ -38,8 +38,8 @@ module Irasutoya
       def categories
         require 'irasutoya/cli/category_command'
         HtmlPage.with_sessions { CategoryCommand.new(jsonl: options[:jsonl]).list }
-      rescue HtmlPage::Error => e
-        raise Thor::Error, e.message
+      rescue HtmlPage::Error, OpenURI::HTTPError => e
+        raise Thor::Error, escape_controls(e.message)
       end
 
       desc 'browse CATEGORY', 'Shows images from a category. CATEGORY must match a category title exactly.'
@@ -50,8 +50,8 @@ module Irasutoya
           links = CategoryCommand.new.browse(category_title)
           with_preview_sessions { display_results(links) }
         end
-      rescue HtmlPage::Error => e
-        raise Thor::Error, e.message
+      rescue HtmlPage::Error, OpenURI::HTTPError => e
+        raise Thor::Error, escape_controls(e.message)
       end
 
       desc 'download [PAGE_URL]', 'Saves all images from an illustration page or a list of pages'

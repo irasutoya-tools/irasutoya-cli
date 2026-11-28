@@ -471,6 +471,13 @@ RSpec.describe Irasutoya::Cli do # rubocop:disable Metrics/BlockLength
         subject
       end
 
+      it 'reports an HTTP error from the category directory fetch' do
+        error = OpenURI::HTTPError.new('404 Not Found', nil)
+        allow(Irasutoya::Cli::Category).to receive(:fetch_page_and_parse).and_raise(error)
+
+        expect { subject }.to raise_error(Thor::Error, '404 Not Found')
+      end
+
       it 'converts an HtmlPage::Error into a Thor::Error' do
         allow(Irasutoya::Cli::CategoryCommand).to receive(:new).and_raise(Irasutoya::Cli::HtmlPage::Error, 'boom')
 
@@ -499,6 +506,16 @@ RSpec.describe Irasutoya::Cli do # rubocop:disable Metrics/BlockLength
         expect(category_command).to receive(:browse).with('正月').and_return([irasuto_link])
 
         expect { subject }.to output(expected).to_stdout
+      end
+
+      it 'reports an HTTP error from the category results fetch' do
+        category = Irasutoya::Cli::Category.new(title: '正月', list_url: 'https://www.irasutoya.com/search/label/a')
+        error = OpenURI::HTTPError.new("503 Service Unavailable\e[2J\r\n", nil)
+        allow(Irasutoya::Cli::CategoryCommand).to receive(:new).and_call_original
+        allow(Irasutoya::Cli::Category).to receive(:find).with('正月').and_return(category)
+        allow(category).to receive(:fetch_page_and_parse).and_raise(error)
+
+        expect { subject }.to raise_error(Thor::Error, '503 Service Unavailable\x1B[2J\x0D\x0A')
       end
 
       it 'converts an HtmlPage::Error into a Thor::Error' do
