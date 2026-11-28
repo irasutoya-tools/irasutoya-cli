@@ -75,18 +75,12 @@ module Irasutoya
           # Redirects return before Net::HTTP consumes their bodies.
           return redirect if redirect
         end
-      rescue EOFError, SocketError, Timeout::Error => e
-        raise Error, connection_error_message(e, uri)
-      rescue OpenURI::HTTPError => e
-        raise OpenURI::HTTPError.new("#{e.message} for #{uri}", e.io)
-      end
-
-      def connection_error_message(error, uri)
-        case error
-        when EOFError then "Incomplete HTML response from #{uri}"
-        when SocketError then "Could not resolve host for #{uri}"
-        else "HTML request timed out for #{uri}"
-        end
+      rescue EOFError
+        raise Error, "Incomplete HTML response from #{uri}"
+      rescue SocketError
+        raise Error, "Could not resolve host for #{uri}"
+      rescue Timeout::Error
+        raise Error, "HTML request timed out for #{uri}"
       end
 
       def get_html(http, uri)
@@ -94,7 +88,7 @@ module Irasutoya
           return response if REDIRECT_CODES.include?(response.code)
 
           unless response.is_a?(Net::HTTPSuccess)
-            raise OpenURI::HTTPError.new("#{response.code} #{response.message}", nil)
+            raise OpenURI::HTTPError.new("#{response.code} #{response.message} for #{uri}", nil)
           end
 
           yield response, http
