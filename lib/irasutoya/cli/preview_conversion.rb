@@ -86,7 +86,7 @@ module Irasutoya
         end
 
         def capture(args, max_bytes, **)
-          ProcessCapture.new(CONVERSION_TIMEOUT).capture(args, max_bytes, **)
+          ProcessCapture.new(CONVERSION_TIMEOUT, renderer: 'ImageMagick').capture(args, max_bytes, **)
         end
       end
     end

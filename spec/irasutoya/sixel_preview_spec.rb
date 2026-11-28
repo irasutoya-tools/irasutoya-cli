@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'irasutoya'
+require 'irasutoya/cli/illustration'
 require 'irasutoya/cli/preview'
 require 'rbconfig'
 require 'tempfile'
@@ -47,6 +49,36 @@ RSpec.describe 'Sixel image previews' do
           .to raise_error(TerminalImage::UnsupportedTerminal, 'img2sixel could not render the preview')
       end
     end
+  end
+
+  it 'warns that img2sixel exceeded the preview deadline' do
+    stub_const('Irasutoya::Cli::Preview::SIXEL_TIMEOUT', 0.5)
+    with_img2sixel('sleep 10') do
+      expect_preview_warning('img2sixel preview deadline exceeded')
+    end
+  end
+
+  it 'warns that img2sixel exceeded the preview byte limit' do
+    stub_const('Irasutoya::Cli::Preview::MAX_SIXEL_BYTES', 64)
+    with_img2sixel("STDOUT.write('a' * 65)") do
+      expect_preview_warning('img2sixel output exceeds the 64-byte preview limit')
+    end
+  end
+
+  def expect_preview_warning(message)
+    url = 'https://example.com/image.png'
+    result = Irasutoya::Irasuto.new(url: 'https://example.com/', title: 'Preview', description: '', image_urls: [url])
+    allow(Irasutoya::Cli::Illustration).to receive(:random).and_return(result)
+    transfer_class = Irasutoya::Cli::ImageTransfer
+    transfer = instance_double(transfer_class)
+    allow(transfer_class).to receive(:with_sessions).and_yield(transfer)
+    allow(transfer).to receive(:copy) { |_url, file, max_bytes:| file.write(png) }
+
+    runner = Irasutoya::Cli::Runner.new([], {}, shell: Thor::Shell::Basic.new)
+    expect do
+      allow($stdout).to receive(:tty?).and_return(true)
+      runner.random
+    end.to output(/#{Regexp.escape("warn: Could not preview #{url}: #{message}")}$/).to_stdout
   end
 
   def with_img2sixel(code, directory_name: 'bin')
