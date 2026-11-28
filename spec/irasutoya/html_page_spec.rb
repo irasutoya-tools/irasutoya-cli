@@ -305,7 +305,7 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
   end
 
   it 'lists, previews and saves relative images using the redirected detail page URL' do
-    final_host = 'detail.example.com'
+    final_host = 'irasutoya.com'
     final_path = '/2026/01/cat.html'
     redirect = respond('/cat.html', Net::HTTPFound.new('1.1', '302', 'Found'))
     redirect['location'] = "https://#{final_host}#{final_path}"
