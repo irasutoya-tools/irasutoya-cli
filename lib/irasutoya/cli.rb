@@ -22,6 +22,14 @@ module Irasutoya
       # commands that never preview an image.
       RENDERER_CACHE_KEY = :irasutoya_preview_renderer
 
+      def self.start(given_args = ARGV, config = {})
+        if given_args.first == 'download'
+          # Thor matches switches with regular expressions, which reject invalidly encoded arguments.
+          given_args = given_args.map { |argument| argument.valid_encoding? ? argument : argument.b }
+        end
+        super
+      end
+
       def self.exit_on_failure?
         true
       end
