@@ -68,38 +68,33 @@ module Irasutoya
       end
 
       def request_html(uri, fetch, sessions, &)
-        with_page_connection(uri, sessions) do |http|
-          redirect = fetch.with_connection(http) { get_html(http, uri, &) }
-          # Redirects return before Net::HTTP consumes their bodies.
-          return redirect if redirect
-        end
+        get_html(uri, fetch, sessions, &)
       rescue EOFError, SocketError, Timeout::Error, Net::HTTPExceptions, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError,
              OpenSSL::SSL::SSLError, Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ECONNABORTED,
              Errno::EPIPE, Errno::ETIMEDOUT, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
-        raise Error, html_connection_error_message(uri, e)
+        raise Error, case e
+                     when EOFError then "Incomplete HTML response from #{uri}"
+                     when SocketError then "Could not resolve host for #{uri}"
+                     when Timeout::Error then "HTML request timed out for #{uri}"
+                     when Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError then "Malformed HTTP response from #{uri}"
+                     end || "Could not fetch #{uri}: #{e.message}"
       end
 
-      def html_connection_error_message(uri, error)
-        case error
-        when EOFError then "Incomplete HTML response from #{uri}"
-        when SocketError then "Could not resolve host for #{uri}"
-        when Timeout::Error then "HTML request timed out for #{uri}"
-        when Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError then "Malformed HTTP response from #{uri}"
-        else "Could not fetch #{uri}: #{error.message}"
-        end
-      end
+      def get_html(uri, fetch, sessions)
+        with_page_connection(uri, sessions) do |http|
+          redirect = nil
+          with_html_response(uri, fetch, http) do |response|
+            next yield response, http unless REDIRECT_CODES.include?(response.code)
 
-      def get_html(http, uri)
-        http.request_get(uri.request_uri, 'Accept-Encoding' => 'identity') do |response|
-          return response if REDIRECT_CODES.include?(response.code)
-
-          unless response.is_a?(Net::HTTPSuccess)
-            raise OpenURI::HTTPError.new("#{response.code} #{response.message} for #{uri}", nil)
+            redirect = response
+            return redirect unless response['content-length'] == '0' && !response.key?('transfer-encoding')
           end
-
-          yield response, http
+          redirect
         end
-        nil
+      end
+
+      def with_html_response(uri, fetch, http, &)
+        fetch.with_connection(http) { http.request_get(uri.request_uri, 'Accept-Encoding' => 'identity', &) }
       end
 
       def with_page_connection(uri, sessions, &)
@@ -116,6 +111,10 @@ module Irasutoya
       end
 
       def parse_html(response, http, uri)
+        unless response.is_a?(Net::HTTPSuccess)
+          raise OpenURI::HTTPError.new("#{response.code} #{response.message} for #{uri}", nil)
+        end
+
         limit_error = Error.new("HTML response exceeds the #{MAX_BYTES}-byte limit")
         html = ResponseBody.read(response, http, max_bytes: MAX_BYTES, limit_error: limit_error)
         Nokogiri::HTML.parse(html, uri.to_s, html_charset(response))
