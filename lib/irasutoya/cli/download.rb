@@ -93,7 +93,7 @@ module Irasutoya
         end
 
         def link_next(source, stem, extension, next_suffixes)
-          filename = stem + extension
+          filename = fit_stem(stem, extension) + extension
           next_suffixes[filename].step do |index|
             ending = index.zero? ? extension : "-#{index}#{extension}"
             path = link(source, stem, ending)
@@ -107,7 +107,7 @@ module Irasutoya
         private
 
         def link(source, stem, ending)
-          stem = fit_stem(stem, (@filename_limit ||= filename_limit) - ending.bytesize)
+          stem = fit_stem(stem, ending)
           path = File.join(@directory, "#{stem}#{ending}")
           path.tap { File.link(source, path) }
         rescue Errno::ENAMETOOLONG => e
@@ -129,7 +129,8 @@ module Irasutoya
           255
         end
 
-        def fit_stem(stem, byte_limit)
+        def fit_stem(stem, ending)
+          byte_limit = (@filename_limit ||= filename_limit) - ending.bytesize
           return stem if stem.bytesize <= byte_limit
 
           bytes = 0
