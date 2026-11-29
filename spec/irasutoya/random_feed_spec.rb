@@ -94,6 +94,8 @@ RSpec.describe 'Random selection feed' do
     'an invalid entry' => ["callback({\"feed\":{#{total_results_1},\"entry\":[null]}});", 'has no usable entry'],
     'invalid JSONP' => ['callback({"feed":{}}', 'is not valid JSONP'],
     'invalid JSON' => ['callback({"feed":});', 'contains invalid JSON'],
+    'a null JSON root' => ['callback(null);', 'must contain a JSON object'],
+    'an array JSON root' => ['callback([]);', 'must contain a JSON object'],
     'a missing alternate link' =>
       ["callback({\"feed\":{#{total_results_1},\"entry\":[{\"link\":[{\"rel\":\"self\"}]}]}});",
        'has no usable alternate link'],

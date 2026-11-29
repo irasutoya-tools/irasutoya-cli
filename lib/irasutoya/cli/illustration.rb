@@ -75,7 +75,10 @@ module Irasutoya
           json = body[/\A\s*(?:[a-zA-Z_$][\w$]*\.)*[a-zA-Z_$][\w$]*\s*\((.*)\)\s*;?\s*\z/m, 1]
           raise FeedError, 'Random selection feed response is not valid JSONP' unless json
 
-          JSON.parse(json, symbolize_names: true)
+          feed = JSON.parse(json, symbolize_names: true)
+          raise FeedError, 'Random selection feed response must contain a JSON object' unless feed.is_a?(Hash)
+
+          feed
         rescue JSON::ParserError
           raise FeedError, 'Random selection feed response contains invalid JSON'
         end
