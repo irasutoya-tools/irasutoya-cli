@@ -5,6 +5,7 @@ require 'irasutoya/cli/download'
 require 'irasutoya/cli/download_list'
 require 'irasutoya/cli/html_page'
 require 'irasutoya/cli/image_transfer'
+require 'irasutoya/cli/suffix_cache'
 
 module Irasutoya
   module Cli
@@ -31,8 +32,8 @@ module Irasutoya
       def download_target(transfer, &)
         return download_page(@page_url, transfer, &) unless @input
 
-        next_suffixes = Hash.new(0)
-        metadata_suffixes = Hash.new(0) if @metadata
+        next_suffixes = SuffixCache.new
+        metadata_suffixes = SuffixCache.new if @metadata
         HtmlPage.with_sessions do
           DownloadList.new(@input).each do |url|
             download_page(url, transfer, next_suffixes, metadata_suffixes: metadata_suffixes, &)
