@@ -949,6 +949,21 @@ RSpec.describe 'irasutoya download' do
       end
     end
 
+    it 'reports invalid URLs by line number and still saves images from a valid entry' do
+      File.write(input_path, "\nhttps://example.com/cat.html\n#{page_url}\nhttps://www.irasutoya.com/cat")
+      paths = %w[cat.png cat-1.png].map { |name| File.join(directory, name) }
+      message = 'Provide an Irasutoya illustration page URL printed by search or random.'
+
+      expect do
+        expect { run_list('--input', input_path) }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+      end.to output(<<~ERRORS).to_stderr.and output(paths.map { |path| "Saved: #{path}\n" }.join).to_stdout
+        Line 2: Could not download page: #{message}
+        Line 4: Could not download page: #{message}
+        Failed to download 2 page(s).
+      ERRORS
+      expect(paths.map { |path| File.binread(path) }).to eq(image_data)
+    end
+
     it 'reports an unreadable list' do
       expect do
         expect { run_list('--input', input_path) }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
