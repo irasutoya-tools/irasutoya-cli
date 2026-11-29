@@ -114,6 +114,37 @@ RSpec.describe 'JSON Lines output' do
       .and output("warn: Could not fetch result page #{missing_url}: timed out\n").to_stderr
   end
 
+  it 'emits an image-only detail page and the following result as JSON Lines' do
+    sparse_path = '/2026/01/dog.html'
+    sparse_url = "https://www.irasutoya.com#{sparse_path}"
+    sparse_image = 'https://example.com/dog.png'
+    page_url = result.fetch('page_url')
+    http = instance_double(Net::HTTP, finish: nil)
+    expect(Net::HTTP).to receive(:start).with('www.irasutoya.com', 443, use_ssl: true, max_retries: 0,
+                                             ignore_eof: false).once.and_return(http)
+    stub_html(http, '/search?q=pets', <<~HTML)
+      <div class="box"><a href="#{sparse_url}"></a><a>Dog</a></div>
+      <div class="box"><a href="#{page_url}"></a><a>Cat</a></div>
+    HTML
+    stub_html(http, sparse_path, <<~HTML)
+      <div class="post"><div class="title"><h2>Dog</h2></div></div>
+      <div class="entry"><div class="separator"><img src="#{sparse_image}"></div></div>
+    HTML
+    images = result.fetch('image_urls').map { |url| %(<img src="#{url}">) }.join
+    stub_html(http, URI.parse(page_url).request_uri, <<~HTML)
+      <div class="post"><div class="title"><h2>白い猫</h2></div></div>
+      <div class="entry">
+        <div class="separator">#{images}</div>
+        <div class="separator">猫のイラスト&#10;別のポーズ</div>
+      </div>
+    HTML
+
+    sparse_result = { 'page_url' => sparse_url, 'title' => 'Dog', 'description' => '', 'image_urls' => [sparse_image] }
+    expect { runner.start(%w[search pets --jsonl]) }
+      .to output(satisfy { |stdout| stdout.lines.map { |line| JSON.parse(line) } == [sparse_result, result] })
+      .to_stdout.and output('').to_stderr
+  end
+
   def stub_html(http, path, html)
     response = Net::HTTPOK.new('1.1', '200', 'OK')
     response['content-type'] = 'text/html; charset=UTF-8'
