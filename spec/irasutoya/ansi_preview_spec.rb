@@ -64,6 +64,31 @@ RSpec.describe 'ANSI image previews' do
     let(:valid_png) { image.to_blob }
     let(:urls) { %w[http://example.com/first.png http://example.com/second.png] }
 
+    it 'skips a small SVG before starting ImageMagick and renders the next image' do
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>'
+      expect(FastImage.type(StringIO.new(svg))).to eq(:svg)
+      expect(FastImage.size(StringIO.new(svg))).to eq([1, 1])
+
+      expect(TerminalImage).not_to receive(:which).with('magick')
+      expect(TerminalImage).not_to receive(:which).with('convert')
+      expect_preview_recovery(svg, 'Unsupported image format for ANSI preview')
+    end
+
+    {
+      jpeg: '/9j/4AAQSkZJRgABAQAAAAAAAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJ' \
+            'DRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAA' \
+            'AAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==',
+      webp: 'UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAgA0JaQAA3AA/vv9UAA='
+    }.each do |decoder, encoded_image|
+      it "renders #{decoder} using the explicit input decoder" do
+        raster = encoded_image.unpack1('m0')
+        with_converter(png_output_code, decoder:, raster:) do
+          expect { Irasutoya::Cli::Preview.show(StringIO.new(raster)) }
+            .to output(/\e\[38;2;12;34;56m/).to_stdout
+        end
+      end
+    end
+
     it 'renders a converted GIF whose PNG output fits the byte budget' do
       stub_const('Irasutoya::Cli::PreviewConversion::MAX_PNG_BYTES', valid_png.bytesize)
       with_converter(png_output_code) do
@@ -301,14 +326,14 @@ RSpec.describe 'ANSI image previews' do
     end
 
     def with_converter(code, name: 'magick', version_code: "puts 'ImageMagick test converter'",
-                       remove_after_version: false)
+                       remove_after_version: false, decoder: :gif, raster: gif)
       Dir.mktmpdir do |dir|
         converter = File.join(dir, name)
         pid_file = File.join(dir, 'converter.pid')
         version_calls_file = File.join(dir, 'version_calls')
         File.write(converter, <<~RUBY)
           #!#{RbConfig.ruby}
-          abort unless ARGV == ['-version'] || ARGV.last(2) == ['-[0]', 'png:-']
+          abort unless ARGV == ['-version'] || ARGV.last(2) == ['#{decoder}:-[0]', 'png:-']
           if ARGV == ['-version']
             calls = File.exist?(#{version_calls_file.dump}) ? Integer(File.read(#{version_calls_file.dump})) : 0
             File.write(#{version_calls_file.dump}, calls + 1)
@@ -317,7 +342,7 @@ RSpec.describe 'ANSI image previews' do
             File.unlink(__FILE__) if #{remove_after_version}
             exit
           end
-          abort unless STDIN.binmode.read == #{gif.dump}.b
+          abort unless STDIN.binmode.read == #{raster.dump}.b
           File.write(#{pid_file.dump}, Process.pid)
           #{code}
         RUBY
