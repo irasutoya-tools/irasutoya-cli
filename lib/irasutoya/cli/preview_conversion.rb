@@ -13,6 +13,7 @@ module Irasutoya
       MAX_VERSION_BYTES = 16 * 1024
       CONVERSION_FAILED = 'ImageMagick could not convert the image to PNG'
       COMMAND_CACHE_KEY = :irasutoya_image_magick_command
+      INPUT_DECODERS = { gif: 'gif', jpeg: 'jpeg', webp: 'webp' }.freeze
 
       def self.with_command_cache
         previous = Thread.current[COMMAND_CACHE_KEY]
@@ -26,14 +27,12 @@ module Irasutoya
         type = FastImage.type(file)
         return file if type == :png
 
-        command = image_magick_command
-        unless command
-          raise TerminalImage::UnsupportedFormat,
-                "Install ImageMagick to show #{type || 'non-PNG'} images without iTerm2 or libsixel"
-        end
+        decoder = INPUT_DECODERS[type]
+        raise TerminalImage::UnsupportedFormat, 'Unsupported image format for ANSI preview' unless decoder
 
+        command = required_image_magick_command(type)
         TerminalImage::AnsiEncoder.ensure_within_pixel_limit(*FastImage.size(file))
-        convert(command, file)
+        convert(command, file, decoder)
       end
 
       def self.with_input(file)
@@ -48,6 +47,12 @@ module Irasutoya
 
       class << self
         private
+
+        def required_image_magick_command(type)
+          image_magick_command || raise(
+            TerminalImage::UnsupportedFormat, "Install ImageMagick to show #{type} images without iTerm2 or libsixel"
+          )
+        end
 
         def image_magick_command
           cache = Thread.current[COMMAND_CACHE_KEY]
@@ -74,8 +79,8 @@ module Irasutoya
           false
         end
 
-        def convert(command, file)
-          args = [command, *TerminalImage::PngConverter::RESOURCE_LIMITS, '-[0]', 'png:-']
+        def convert(command, file, decoder)
+          args = [command, *TerminalImage::PngConverter::RESOURCE_LIMITS, "#{decoder}:-[0]", 'png:-']
           png, status = with_input(file) { |input| capture(args, MAX_PNG_BYTES, in: input) }
           raise TerminalImage::UnsupportedFormat, CONVERSION_FAILED unless status.success?
 
