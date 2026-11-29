@@ -19,7 +19,9 @@ terminal.
 - `random` and `search {query}` print an illustration page's URL, title, description, and image
   URLs, and render an inline preview of each image in supporting terminals (iTerm2, Sixel, or an
   ANSI fallback).
-- `--jsonl` prints one JSON object per illustration page instead of text, for scripting.
+- `--jsonl` prints one JSON object per illustration page for `search` and `random`
+  (checkout only). See [checkout setup](#download-images-from-a-checkout) and the
+  [JSON Lines examples in the CLI reference](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/docs/usage.md#json-lines-output).
 - `download` saves every image from an illustration page, or a list of pages, to a local directory
   (checkout only; see below).
 
