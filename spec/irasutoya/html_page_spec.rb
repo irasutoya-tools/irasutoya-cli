@@ -100,6 +100,37 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
       .and output("warn: Could not fetch result page #{missing_url}: Could not resolve host for #{missing_url}\n").to_stderr
   end
 
+  context 'with a partial detail response containing a valid illustration' do
+    let(:diagnostic) { "206 Partial Content for #{page_url}" }
+
+    before do
+      response = respond('/cat.html', Net::HTTPPartialContent.new('1.1', '206', 'Partial Content'))
+      response['content-length'] = detail.bytesize.to_s
+      response['content-range'] = "bytes 0-#{detail.bytesize - 1}/#{detail.bytesize * 2}"
+      allow(response).to receive(:read_body).and_yield(detail)
+    end
+
+    it 'fails a single-page download without parsing the fragment or saving an image' do
+      expect(Nokogiri::HTML).not_to receive(:parse)
+
+      Dir.mktmpdir do |directory|
+        args = ['download', page_url, '--output', directory]
+        expect_cli_error('download', args, diagnostic)
+        expect(Dir.children(directory)).to be_empty
+      end
+    end
+
+    it 'warns and returns the next search result' do
+      list = search_html + search_html.sub('/cat.html', '/next.html')
+      allow(respond('/search?q=cat')).to receive(:read_body).and_yield(list)
+      allow(respond('/next.html')).to receive(:read_body).and_yield(detail)
+
+      expect { run_search }
+        .to output(satisfy { |stdout| result_urls(stdout) == ["https://#{host}/next.html"] }).to_stdout
+        .and output("warn: Could not fetch result page #{page_url}: #{diagnostic}\n").to_stderr
+    end
+  end
+
   it 'reports an oversized download page before parsing or transferring images' do
     stream_oversized_detail
     expect(Nokogiri::HTML).not_to receive(:parse)
