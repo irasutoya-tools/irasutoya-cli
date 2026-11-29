@@ -111,7 +111,7 @@ module Irasutoya
       end
 
       def parse_html(response, http, uri)
-        unless response.is_a?(Net::HTTPSuccess)
+        if response.code == '206' || !response.is_a?(Net::HTTPSuccess)
           raise OpenURI::HTTPError.new("#{response.code} #{response.message} for #{uri}", nil)
         end
 
