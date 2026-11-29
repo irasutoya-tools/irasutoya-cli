@@ -20,11 +20,14 @@ See the [CLI architecture guide](docs/architecture.md) for where to start readin
 ## Run the checks
 
 ```sh
-bundle exec rubocop lib
+bundle exec rubocop --except Layout lib
+bundle exec rubocop --only Layout lib
 COVERAGE=true bundle exec rspec
 test -s coverage/coverage.xml
 gem build irasutoya-cli.gemspec
 ```
+
+To apply formatting fixes with RuboCop, run `bundle exec rubocop --autocorrect --only Layout lib`.
 
 ## Open a pull request
 
