@@ -16,7 +16,9 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
       - name: Run lint
-        run: bundle exec rubocop lib
+        run: bundle exec rubocop --except Layout lib
+      - name: Check formatting
+        run: bundle exec rubocop --only Layout lib
   test:
     runs-on: ubuntu-24.04
     permissions:
