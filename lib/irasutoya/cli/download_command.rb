@@ -6,10 +6,14 @@ require 'irasutoya/cli/download_list'
 require 'irasutoya/cli/html_page'
 require 'irasutoya/cli/image_transfer'
 require 'irasutoya/cli/suffix_cache'
+require 'irasutoya/cli/terminal_output'
 
 module Irasutoya
   module Cli
     class DownloadCommand
+      class ProgressOutputError < StandardError; end
+      private_constant :ProgressOutputError
+
       def initialize(page_url, input, directory, metadata: false)
         @page_url = page_url
         @input = input
@@ -17,12 +21,22 @@ module Irasutoya
         @metadata = metadata
       end
 
-      def run(&)
+      def run(&progress)
         validate!
-        ImageTransfer.with_sessions { |transfer| download_target(transfer, &) }
+        ImageTransfer.with_sessions do |transfer|
+          download_target(transfer) { |path| report_progress(path, &progress) }
+        end
+      rescue ProgressOutputError => e
+        raise Thor::Error, TerminalOutput.escape_controls("Could not write download progress: #{e.message}")
       end
 
       private
+
+      def report_progress(path)
+        yield path
+      rescue SystemCallError, IOError => e
+        raise ProgressOutputError, e.message
+      end
 
       def validate!
         raise Thor::Error, 'Provide an output directory with --output.' if @directory.empty?
