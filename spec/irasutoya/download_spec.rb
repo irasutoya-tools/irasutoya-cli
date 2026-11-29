@@ -152,6 +152,27 @@ RSpec.describe 'irasutoya download' do
     expect(File.read(directory)).to eq('original')
   end
 
+  context 'with invalid UTF-8 in the destination' do
+    let(:output_file) { File.join(@workspace, 'output') }
+    let(:directory) { File.join(output_file, "猫\xFF\e\u0085") }
+
+    ['--output DIR', '--output=DIR'].each do |syntax|
+      it "reports the directory creation error on one line and exits with status 1 for #{syntax}" do
+        File.write(output_file, 'original')
+        expect(FileUtils).to receive(:mkdir_p).with(directory.b).and_call_original
+        expect(Net::HTTP).not_to receive(:start)
+
+        output_args = syntax.include?('=') ? ["--output=#{directory}"] : ['--output', directory]
+        escaped_directory = Regexp.escape("#{output_file}/猫\uFFFD\\x1B\\x85")
+        expect do
+          expect { Irasutoya::Cli::Runner.start(['download', page_url, *output_args]) }
+            .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+        end.to output(/\ACould not create output directory #{escaped_directory}: File exists[^\n]*\n\z/).to_stderr
+          .and output('').to_stdout
+      end
+    end
+  end
+
   context 'with a legacy HTTP image URL' do
     let(:image_urls) { ['http://example.com/cat.png'] }
 
