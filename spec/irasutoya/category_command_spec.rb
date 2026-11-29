@@ -47,4 +47,56 @@ RSpec.describe Irasutoya::Cli::CategoryCommand do
         .to raise_error(Thor::Error, 'Category not found: 猫\x1B[2J')
     end
   end
+
+  describe 'browse with category URLs from the sidebar' do
+    let(:listing_path) { '/search/label/New%20Year/?max-results=10' }
+    let(:http) { instance_double(Net::HTTP, started?: true, finish: nil) }
+
+    before do
+      allow(Net::HTTP).to receive(:start).with('www.irasutoya.com', 443, any_args).and_return(http)
+      stub_html('/', <<~HTML)
+        <div id="sidebar-wrapper">
+          <div class="widget">
+            <h2>詳細カテゴリー</h2>
+            <a href="https://#{listing_host}#{listing_path}">New Year</a>
+          </div>
+        </div>
+      HTML
+    end
+
+    context 'with an off-site category URL' do
+      let(:listing_host) { 'example.com' }
+
+      it 'rejects the category before connecting to its host' do
+        expect(Net::HTTP).not_to receive(:start).with(listing_host, any_args)
+
+        expect { Irasutoya::Cli::Runner.new.browse('New Year') }
+          .to raise_error(Thor::Error, 'HTML request must be on irasutoya.com or www.irasutoya.com')
+      end
+    end
+
+    %w[irasutoya.com www.irasutoya.com].each do |host|
+      context "with a category URL on #{host}" do
+        let(:listing_host) { host }
+
+        it 'fetches the listing with its original path and query' do
+          listing_http = http
+          if listing_host != 'www.irasutoya.com'
+            listing_http = instance_double(Net::HTTP, started?: true, finish: nil)
+            expect(Net::HTTP).to receive(:start).with(listing_host, 443, any_args).once.and_return(listing_http)
+          end
+          stub_html(listing_path, '<html></html>', listing_http)
+
+          Irasutoya::Cli::Runner.new.browse('New Year')
+          expect(listing_http).to have_received(:request_get).with(listing_path, 'Accept-Encoding' => 'identity').once
+        end
+      end
+    end
+
+    def stub_html(path, body, connection = http)
+      response = Net::HTTPOK.new('1.1', '200', 'OK')
+      allow(response).to receive(:read_body).and_yield(body)
+      allow(connection).to receive(:request_get).with(path, 'Accept-Encoding' => 'identity').and_yield(response)
+    end
+  end
 end

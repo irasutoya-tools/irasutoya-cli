@@ -178,11 +178,11 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
   it 'closes the TCP connection when the TLS handshake exceeds the deadline' do
     stub_const('Irasutoya::Cli::HtmlPage::FETCH_TIMEOUT', 0.5)
     allow(Net::HTTP).to receive(:start).and_wrap_original do |start, host, port, **options, &request|
-      start.call(host, port, nil, **options, &request)
+      start.call(host, port, nil, **options, ipaddr: '127.0.0.1', &request)
     end
 
     TCPServer.open('127.0.0.1', 0) do |server|
-      url = "https://127.0.0.1:#{server.addr[1]}/cat.html"
+      url = "https://#{host}:#{server.addr[1]}/cat.html"
       worker = Thread.new do
         socket = server.accept
         socket.read
