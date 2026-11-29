@@ -73,9 +73,9 @@ module Irasutoya
           # Redirects return before Net::HTTP consumes their bodies.
           return redirect if redirect
         end
-      rescue EOFError, SocketError, Timeout::Error, Net::HTTPExceptions, OpenSSL::SSL::SSLError,
-             Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ECONNABORTED, Errno::EPIPE,
-             Errno::ETIMEDOUT, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
+      rescue EOFError, SocketError, Timeout::Error, Net::HTTPExceptions, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError,
+             OpenSSL::SSL::SSLError, Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ECONNABORTED,
+             Errno::EPIPE, Errno::ETIMEDOUT, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
         raise Error, html_connection_error_message(uri, e)
       end
 
@@ -84,6 +84,7 @@ module Irasutoya
         when EOFError then "Incomplete HTML response from #{uri}"
         when SocketError then "Could not resolve host for #{uri}"
         when Timeout::Error then "HTML request timed out for #{uri}"
+        when Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError then "Malformed HTTP response from #{uri}"
         else "Could not fetch #{uri}: #{error.message}"
         end
       end
