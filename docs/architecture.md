@@ -9,15 +9,23 @@ Start with [the executable](https://github.com/irasutoya-tools/irasutoya-cli/blo
 the Thor runner. [`Runner`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli.rb) defines the commands,
 their arguments and options, and the output for search and random results.
 
-- **Search** uses the `irasutoya` gem to find and parse illustration pages.
-  For **random** selection, [`Illustration`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/illustration.rb)
-  fetches the feed's current total and samples a one-based index across that range.
-  It reuses the first response when index 1 is selected. Feed requests have a
-  deadline and a byte limit and share the HTTPS connection with the detail
-  request when the origin matches. Both paths validate links with
-  [`PageUrl`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/page_url.rb). Page URL validation and image
-  transfers use [`HttpsUrl`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/https_url.rb) to normalize
-  legacy HTTP URLs.
+- **Finding pages** starts in
+  [`Illustration`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/illustration.rb).
+  Search uses the `irasutoya` gem's search and list parsing, while random
+  reads the site's JSONP feed and samples a one-based index using the feed's
+  current total. It reuses the first response when index 1 is selected. Feed
+  requests have a deadline and a byte limit and share the HTTPS connection
+  with the detail request when the origin matches.
+- **Fetching illustration details** is shared by search, random, and download.
+  Each validates the initial URL with
+  [`PageUrl`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/page_url.rb)
+  before calling
+  [`DetailPageFetch`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/detail_page_fetch.rb).
+  That module applies the CLI's fetch and parser overrides to the individual
+  gem link. [`HtmlPage`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/html_page.rb)
+  fetches the HTML and resolves relative image URLs against the final page
+  URL. [`DetailPageParser`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/detail_page_parser.rb)
+  removes image elements without a `src` before the gem parses the page.
 - **Output and previews** start in the runner. JSON Lines output takes an early
   return, while text output can include previews when standard output is a
   terminal. [`Preview`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/preview.rb) selects the rendering
