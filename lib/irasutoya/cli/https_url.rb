@@ -12,6 +12,7 @@ module Irasutoya
       def self.parse(url)
         uri = URI.parse(url.sub(/\Ahttp:/i, 'https:'))
         raise URI::InvalidURIError, 'URL must use HTTPS' unless uri.is_a?(URI::HTTPS) && uri.host
+        raise URI::InvalidURIError, 'URL port must be between 1 and 65535' unless valid_port?(uri)
 
         uri
       end
@@ -19,7 +20,7 @@ module Irasutoya
       def self.resolve_redirect(uri, location)
         target = uri + redirect_reference(location)
         raise InsecureRedirect unless target.is_a?(URI::HTTPS)
-        raise InvalidRedirect if target.host.to_s.empty? || !(1..65_535).cover?(target.port)
+        raise InvalidRedirect if target.host.to_s.empty? || !valid_port?(target)
 
         target
       rescue URI::Error
@@ -36,6 +37,11 @@ module Irasutoya
         reference
       end
       private_class_method :redirect_reference
+
+      def self.valid_port?(uri)
+        (1..65_535).cover?(uri.port)
+      end
+      private_class_method :valid_port?
     end
   end
 end
