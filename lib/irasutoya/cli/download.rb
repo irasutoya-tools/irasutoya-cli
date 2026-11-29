@@ -88,6 +88,15 @@ module Irasutoya
       private_constant :TemporaryImage
 
       class ImageLink
+        class LinkError < StandardError
+          attr_reader :path
+
+          def initialize(path, error)
+            @path = path
+            super(error.message)
+          end
+        end
+
         def initialize(directory)
           @directory = directory
         end
@@ -111,14 +120,14 @@ module Irasutoya
           path = File.join(@directory, "#{stem}#{ending}")
           path.tap { File.link(source, path) }
         rescue Errno::ENAMETOOLONG => e
-          raise_save_error(path, e) if stem.empty?
+          raise_link_error(path, e) if stem.empty?
 
           stem = stem[0...-1]
           retry
         rescue SystemCallError => e
           raise if e.is_a?(Errno::EEXIST)
 
-          raise_save_error(path, e)
+          raise_link_error(path, e)
         end
 
         def filename_limit
@@ -142,8 +151,8 @@ module Irasutoya
           stem.byteslice(0, bytes)
         end
 
-        def raise_save_error(path, error)
-          raise SaveError, TerminalOutput.escape_controls("Could not save image at #{path}: #{error.message}")
+        def raise_link_error(path, error)
+          raise LinkError.new(path, error)
         end
       end
       private_constant :ImageLink
@@ -178,6 +187,8 @@ module Irasutoya
             stem = File.basename(page_uri.path, '.html')
             @image_link.link_next(file.path, stem, '.json', @next_suffixes)
           end
+        rescue ImageLink::LinkError => e
+          raise SaveError, TerminalOutput.escape_controls("Could not save metadata at #{e.path}: #{e.message}")
         rescue SystemCallError, IOError => e
           raise SaveError, TerminalOutput.escape_controls("Could not save metadata in #{@directory}: #{e.message}")
         end
@@ -278,6 +289,8 @@ module Irasutoya
       def link_image(source, filename, next_suffixes)
         extension = File.extname(filename)
         image_link.link_next(source, filename.delete_suffix(extension), extension, next_suffixes)
+      rescue ImageLink::LinkError => e
+        raise SaveError, TerminalOutput.escape_controls("Could not save image at #{e.path}: #{e.message}")
       end
 
       def image_link
