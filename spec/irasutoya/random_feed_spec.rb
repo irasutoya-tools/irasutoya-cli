@@ -7,6 +7,7 @@ RSpec.describe 'Random selection feed' do
   let(:http) { instance_double(Net::HTTP) }
   let(:feed) { Net::HTTPOK.new('1.1', '200', 'OK') }
   let(:headers) { { 'Accept-Encoding' => 'identity' } }
+  let(:feed_path) { %r{\A/feeds/posts/summary\?start-index=\d+&max-results=1&alt=json-in-script\z} }
   let(:feed_url) { 'http://www.irasutoya.com/cat.html' }
   let(:page_url) { 'https://www.irasutoya.com/cat.html' }
   let(:feed_limit) { Irasutoya::Cli::Illustration::MAX_FEED_BYTES }
@@ -17,9 +18,7 @@ RSpec.describe 'Random selection feed' do
                                            ignore_eof: false).and_return(http)
     allow(http).to receive(:started?).and_return(true)
     allow(http).to receive(:finish)
-    expect(http).to receive(:request_get).with(
-      %r{\A/feeds/posts/summary\?start-index=\d+&max-results=1&alt=json-in-script\z}, headers
-    ).and_yield(feed)
+    allow(http).to receive(:request_get).with(feed_path, headers).and_yield(feed)
   end
 
   it 'displays the selected illustration from a feed at the byte limit' do
@@ -51,6 +50,21 @@ RSpec.describe 'Random selection feed' do
     expect(JSON).not_to receive(:parse)
 
     expect_feed_failure(['random'])
+  end
+
+  it 'reports an invalid feed Content-Length as a CLI error' do
+    feed['content-length'] = 'oops'
+    expect(feed).not_to receive(:read_body)
+    expect(http).to receive(:finish).once
+
+    expect_feed_failure(%w[random --jsonl], "Random selection feed received a malformed HTTP response\n")
+  end
+
+  it 'reports a malformed feed header line as a CLI error' do
+    expect(http).to receive(:request_get).with(feed_path, headers).and_raise(Net::HTTPBadResponse)
+    expect(http).to receive(:finish).once
+
+    expect_feed_failure(%w[random --jsonl], "Random selection feed received a malformed HTTP response\n")
   end
 
   it 'stops reading a chunked feed without Content-Length as soon as it crosses the limit' do

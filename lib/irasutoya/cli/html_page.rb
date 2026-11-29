@@ -69,15 +69,15 @@ module Irasutoya
 
       def request_html(uri, fetch, sessions, &)
         get_html(uri, fetch, sessions, &)
-      rescue EOFError, SocketError, Timeout::Error, Net::HTTPExceptions, OpenSSL::SSL::SSLError,
-             Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ECONNABORTED, Errno::EPIPE,
-             Errno::ETIMEDOUT, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
+      rescue EOFError, SocketError, Timeout::Error, Net::HTTPExceptions, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError,
+             OpenSSL::SSL::SSLError, Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ECONNABORTED,
+             Errno::EPIPE, Errno::ETIMEDOUT, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
         raise Error, case e
                      when EOFError then "Incomplete HTML response from #{uri}"
                      when SocketError then "Could not resolve host for #{uri}"
                      when Timeout::Error then "HTML request timed out for #{uri}"
-                     else "Could not fetch #{uri}: #{e.message}"
-                     end
+                     when Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError then "Malformed HTTP response from #{uri}"
+                     end || "Could not fetch #{uri}: #{e.message}"
       end
 
       def get_html(uri, fetch, sessions)
@@ -111,7 +111,7 @@ module Irasutoya
       end
 
       def parse_html(response, http, uri)
-        unless response.is_a?(Net::HTTPSuccess)
+        if response.code == '206' || !response.is_a?(Net::HTTPSuccess)
           raise OpenURI::HTTPError.new("#{response.code} #{response.message} for #{uri}", nil)
         end
 

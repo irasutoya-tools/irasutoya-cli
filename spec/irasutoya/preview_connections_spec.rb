@@ -152,6 +152,8 @@ RSpec.describe Irasutoya::Cli::Runner do
   {
     'empty' => ['', ''],
     'unsupported' => ['ftp://example.com/image.png', 'ftp://example.com/image.png'],
+    'using port 0' => ['https://example.com:0/image.png', 'https://example.com:0/image.png'],
+    'using port 65536' => ['https://example.com:65536/image.png', 'https://example.com:65536/image.png'],
     'malformed with control characters' => ["https://example.com/\e", 'https://example.com/\x1B']
   }.each do |kind, (invalid_url, escaped_url)|
     it "warns once and continues the search when an image URL is #{kind}" do
@@ -362,7 +364,8 @@ RSpec.describe Irasutoya::Cli::Runner do
     ['invalid', 'https://[', 'has an invalid Location header'],
     ['hostless', 'https:///image.png', 'has an invalid Location header'],
     ['missing its authority', '///image.png', 'has an invalid Location header'],
-    ['using an out-of-range port', 'https://127.0.0.1:65536/image.png', 'has an invalid Location header'],
+    ['using port 0', 'https://127.0.0.1:0/image.png', 'has an invalid Location header'],
+    ['using port 65536', 'https://127.0.0.1:65536/image.png', 'has an invalid Location header'],
     ['non-HTTPS', 'http://127.0.0.1/image.png', 'must use HTTPS'],
     ['non-HTTP', 'file:///image.png', 'must use HTTPS']
   ].each do |kind, location, error|

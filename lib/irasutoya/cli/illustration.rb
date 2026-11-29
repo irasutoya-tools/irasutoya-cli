@@ -16,7 +16,7 @@ module Irasutoya
       FEED_TIMEOUT = 60
       MAX_FEED_BYTES = 64 * 1024
       CONNECTION_ERRORS = [
-        EOFError, SocketError, OpenSSL::SSL::SSLError,
+        EOFError, SocketError, OpenSSL::SSL::SSLError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError,
         Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, Errno::ENETUNREACH
       ].freeze
 
@@ -85,6 +85,8 @@ module Irasutoya
           when EOFError then 'Random selection feed connection closed unexpectedly'
           when SocketError then 'Random selection feed could not resolve host'
           when OpenSSL::SSL::SSLError then 'Random selection feed TLS handshake failed'
+          when Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError
+            'Random selection feed received a malformed HTTP response'
           else "Random selection feed connection failed: #{error.message}"
           end
         end
