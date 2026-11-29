@@ -4,6 +4,7 @@ require 'net/http'
 require 'open-uri'
 require 'timeout'
 require 'irasutoya/cli/https_url'
+require 'irasutoya/cli/page_url'
 require 'irasutoya/cli/transfer_deadline'
 require 'irasutoya/cli/response_body'
 require 'irasutoya/cli/session_cache'
@@ -37,11 +38,10 @@ module Irasutoya
       end
 
       def parse_show_page(document:)
-        if document.url
-          base = URI.parse(document.url)
-          document.css('.entry img[src]').each { |image| image['src'] = resolve_image_source(base, image['src']) }
-        end
+        return super unless document.url
 
+        base = URI.parse(document.url)
+        document.css('.entry img[src]').each { |image| image['src'] = resolve_image_source(base, image['src']) }
         super
       end
 
@@ -103,9 +103,8 @@ module Irasutoya
 
         origin = [uri.scheme, uri.hostname.downcase, uri.port]
         http = sessions.fetch(origin) { Net::HTTP.start(uri.hostname, uri.port, **options) }
-        result = yield http
-        completed = true
-        result
+        completed = false
+        yield(http).tap { completed = true }
       ensure
         sessions&.discard(origin) unless completed
       end
@@ -128,7 +127,10 @@ module Irasutoya
       end
 
       def html_redirect(uri, location)
-        HttpsUrl.resolve_redirect(uri, location)
+        target = HttpsUrl.resolve_redirect(uri, location)
+        return target if PageUrl.allowed_host?(target.host)
+
+        raise Error, 'HTML redirect must be on irasutoya.com or www.irasutoya.com'
       rescue HttpsUrl::InvalidRedirect
         raise Error, 'Invalid HTTPS redirect for HTML page'
       end
