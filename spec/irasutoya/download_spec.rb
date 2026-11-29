@@ -722,16 +722,41 @@ RSpec.describe 'irasutoya download' do
       expect(Dir.children(directory)).to match_array(paths.map { |path| File.basename(path) })
     end
 
-    it 'preserves occupied names and shortens the stem further for two-digit suffixes' do
+    it 'preserves occupied names and retries a concurrently claimed two-digit suffix' do
       FileUtils.mkdir_p(directory)
       occupied_names = [filename, *(1..9).map { |index| "#{'a' * 249}-#{index}.png" }]
       occupied_paths = occupied_names.map { |name| File.join(directory, name) }
       occupied_paths.each { |path| File.binwrite(path, 'original') }
-      paths = [10, 11].map { |index| File.join(directory, "#{'a' * 248}-#{index}.png") }
+      competing_path = File.join(directory, "#{'a' * 248}-10.png")
+      allow(File).to receive(:link).and_call_original
+      expect(File).to receive(:link).with(anything, competing_path).once.and_wrap_original do |link, source, target|
+        File.binwrite(target, 'concurrent')
+        link.call(source, target)
+      end
+      paths = [11, 12].map { |index| File.join(directory, "#{'a' * 248}-#{index}.png") }
 
       expect { run_download }.to output(paths.map { |path| "Saved: #{path}\n" }.join).to_stdout
       expect(paths.map { |path| File.binread(path) }).to eq(image_data)
       expect(occupied_paths.map { |path| File.binread(path) }).to all(eq('original'))
+      expect(File.binread(competing_path)).to eq('concurrent')
+    end
+  end
+
+  context 'when distinct basenames truncate to the same filename' do
+    let(:stem) { 'a' * 251 }
+    let(:image_urls) { Array.new(100) { |index| "https://example.com/#{stem}#{index}.png" } }
+    let(:image_data) { Array.new(100, super().first) }
+
+    it 'publishes all 100 images with one link attempt per image' do
+      allow(File).to receive(:link).and_call_original
+      names = ["#{stem}.png", *(1..9).map { |index| "#{'a' * 249}-#{index}.png" },
+               *(10..99).map { |index| "#{'a' * 248}-#{index}.png" }]
+      paths = names.map { |name| File.join(directory, name) }
+
+      expect { run_download }.to output(paths.map { |path| "Saved: #{path}\n" }.join).to_stdout
+      expect(File).to have_received(:link).exactly(100).times
+      expect(Dir.children(directory)).to match_array(names)
+      expect(paths.map { |path| File.binread(path) }).to eq(image_data)
     end
   end
 
@@ -782,7 +807,13 @@ RSpec.describe 'irasutoya download' do
     end
   end
 
-  ['https://example.com/cat.html', 'https://www.irasutoya.com/cat', 'https://www.irasutoya.com/cat photo.html'].each do |url|
+  [
+    'https://example.com/cat.html',
+    'https://www.irasutoya.com/cat',
+    'https://www.irasutoya.com/cat photo.html',
+    'https://www.irasutoya.com:0/cat.html',
+    'https://www.irasutoya.com:65536/cat.html'
+  ].each do |url|
     it "rejects #{url.inspect} before fetching the page or creating the output directory" do
       expect(Irasutoya::IrasutoLink).not_to receive(:new)
 
