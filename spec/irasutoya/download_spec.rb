@@ -986,10 +986,12 @@ RSpec.describe 'irasutoya download' do
                                                  .and_raise(error_class, 'Malformed HTTP response')
         File.write(input_path, "\n#{second_url}\n#{page_url}\n")
         paths = %w[cat.png cat-1.png].map { |name| File.join(directory, name) }
+        warning = "Line 2: Could not download page: Could not fetch illustration page #{second_url}: " \
+                  "Malformed HTTP response from #{second_url}\n"
 
         expect do
           expect { run_list('--input', input_path) }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
-        end.to output("Line 2: Could not download page: Malformed HTTP response\nFailed to download 1 page(s).\n").to_stderr
+        end.to output("#{warning}Failed to download 1 page(s).\n").to_stderr
           .and output(paths.map { |path| "Saved: #{path}\n" }.join).to_stdout
         expect(paths.map { |path| File.binread(path) }).to eq(image_data)
       end
