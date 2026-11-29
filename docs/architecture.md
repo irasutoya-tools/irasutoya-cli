@@ -7,20 +7,28 @@ title: CLI architecture
 
 Start with [the executable](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/exe/irasutoya), which loads the CLI and starts
 the Thor runner. [`Runner`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli.rb) defines the commands,
-their arguments and options, and the output for search and random results.
+their arguments and options, and the output for illustration and category results.
 
-- **Search and random** use the `irasutoya` gem to find and parse illustration
-  pages. [`Illustration`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/illustration.rb) adapts the gem's
-  random-page fetch to use the same [`PageUrl`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/page_url.rb)
-  validation as search results and downloads. Page URL validation and image
-  transfers use [`HttpsUrl`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/https_url.rb) to normalize
-  legacy HTTP URLs.
-- **Categories and browse** work the same way. [`Category`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/category.rb)
-  wraps the gem's category scraper so it fetches pages through the same secure
-  fetcher as search and random, and
+- **Finding pages** starts in
+  [`Illustration`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/illustration.rb).
+  Search uses the `irasutoya` gem's search and list parsing, while random
+  reads an alternate link from the site's JSONP feed.
+- **Categories and browse** use [`Category`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/category.rb)
+  to wrap the gem's category scraper so it fetches pages through the same secure
+  fetcher as search.
   [`CategoryCommand`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/category_command.rb) lists category
   titles and resolves a category title to its illustration links for `browse`,
   which the runner displays through the same pipeline as `search`.
+- **Fetching illustration details** is shared by search, random, browse, and download.
+  Each validates the initial URL with
+  [`PageUrl`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/page_url.rb)
+  before calling
+  [`DetailPageFetch`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/detail_page_fetch.rb).
+  That module applies the CLI's fetch and parser overrides to the individual
+  gem link. [`HtmlPage`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/html_page.rb)
+  fetches the HTML and resolves relative image URLs against the final page
+  URL. [`DetailPageParser`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/detail_page_parser.rb)
+  removes image elements without a `src` before the gem parses the page.
 - **Output and previews** are mixed into the runner from
   [`ResultPresenter`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/result_presenter.rb). JSON Lines
   output takes an early return, while text output can include previews when

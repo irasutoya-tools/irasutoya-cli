@@ -20,9 +20,11 @@ terminal.
   URLs, and render an inline preview of each image in supporting terminals (iTerm2, Sixel, or an
   ANSI fallback).
 - `categories` lists the illustration categories いらすとや organizes its catalog into, and
-  `browse CATEGORY` shows images from a category the same way `search` does.
-- `--jsonl` prints one JSON object per illustration page (or category) instead of text, for
-  scripting.
+  `browse CATEGORY` shows images from a category the same way `search` does (checkout only).
+- `--jsonl` prints one JSON object per illustration page for `search`, `random`, and `browse`,
+  or one object per category for `categories`
+  (checkout only). See [checkout setup](#download-images-from-a-checkout) and the
+  [JSON Lines examples in the CLI reference](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/docs/usage.md#json-lines-output).
 - `download` saves every image from an illustration page, or a list of pages, to a local directory
   (checkout only; see below).
 
