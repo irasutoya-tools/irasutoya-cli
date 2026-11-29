@@ -7,6 +7,15 @@ module Irasutoya
 
       private
 
+      def decode_canvas
+        indexed = header_chunk.color == ChunkyPNG::COLOR_INDEXED
+        invalid_png if indexed && !palette_chunk
+
+        canvas = ChunkyPNG::Canvas.from_datastream(self)
+        invalid_png if indexed && canvas.pixels.include?(nil)
+        canvas
+      end
+
       def store_palette(type, content)
         entries, remainder = content.bytesize.divmod(3)
         invalid_png if palette_chunk || !remainder.zero? || !entries.between?(1, palette_limit)

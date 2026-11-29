@@ -161,6 +161,16 @@ RSpec.describe 'ANSI image previews' do
       render_previews(urls, [datastream.to_blob, indexed_png], warning:)
     end
 
+    { 1 => 0x80, 2 => 0xC0, 4 => 0xF0, 8 => 0xFF }.each do |depth, packed_index|
+      it "warns for a missing palette entry at indexed bit depth #{depth} and renders the next preview" do
+        datastream = image.to_datastream(color_mode: ChunkyPNG::COLOR_INDEXED, bit_depth: depth)
+        scanline = [0, packed_index].pack('C*')
+        datastream.data_chunks = [ChunkyPNG::Chunk::ImageData.new('IDAT', Zlib::Deflate.deflate(scanline))]
+
+        expect_preview_recovery(datastream.to_blob, 'Invalid PNG data')
+      end
+    end
+
     it 'preserves indexed colors and transparency' do
       indexed = ChunkyPNG::Image.new(2, 1, ChunkyPNG::Color::TRANSPARENT)
       indexed[1, 0] = image[0, 0]
