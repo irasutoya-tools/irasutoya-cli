@@ -1076,6 +1076,29 @@ RSpec.describe 'irasutoya download' do
         expect(File.read(competing_path)).to eq('concurrent')
         expect(Dir.glob('*.json', base: directory)).to match_array(%w[cat.json cat-1.json cat-2.json cat-3.json cat-4.json])
       end
+
+      it 'retries occupied image and sidecar names after their hints are evicted' do
+        stub_const('Irasutoya::Cli::SuffixCache::MAX_ENTRIES', 1)
+        dog_url = page_url.sub('cat.html', 'dog.html')
+        dog_image = 'https://example.com/dog.png'
+        dog = double(url: dog_url, title: 'Dog', description: '', image_urls: [dog_image])
+        allow(Irasutoya::IrasutoLink).to receive(:new).with(title: nil, show_url: dog_url)
+                                                    .and_return(double(fetch_irasuto: dog))
+        stub_image(dog_image, image_data.first)
+        File.write(input_path, [page_url, dog_url, page_url].join("\n"))
+
+        allow(File).to receive(:link).and_call_original
+        %w[cat.png cat.json].each do |name|
+          expect(File).to receive(:link).with(anything, File.join(directory, name)).twice.and_call_original
+        end
+
+        expect { run_list('--input', input_path, '--metadata') }.to output.to_stdout
+
+        expect(File.binread(File.join(directory, 'cat.png'))).to eq(image_data.first)
+        %w[cat.json cat-1.json].zip([%w[cat.png cat-1.png], %w[cat-2.png cat-3.png]]).each do |name, images|
+          expect(JSON.parse(File.read(File.join(directory, name))).fetch('image_filenames')).to eq(images)
+        end
+      end
     end
 
     it 'reports a metadata write failure after keeping the saved images' do
