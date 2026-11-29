@@ -30,6 +30,12 @@ RSpec.describe 'The test workflow' do
     end
   end
 
+  it 'checks Ruby formatting in CI' do
+    lint_steps = workflow.fetch('jobs').fetch('lint').fetch('steps')
+
+    expect(lint_steps).to include(a_hash_including('run' => 'bundle exec rubocop --only Layout lib'))
+  end
+
   it 'uploads coverage using GitHub OIDC without a Codecov upload token' do
     expect(test_job.fetch('permissions')).to eq('contents' => 'read', 'id-token' => 'write')
     expect(upload_step.fetch('with')).to include('use_oidc' => true, 'files' => 'coverage/coverage.xml')
