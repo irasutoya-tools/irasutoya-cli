@@ -3,6 +3,18 @@
 RSpec.describe 'Installation instructions' do
   let(:readme) { File.read(File.expand_path('../README.md', __dir__)) }
 
+  it 'marks JSON Lines as checkout-only and links to setup and checkout examples' do
+    features = readme[/^## Features\n(.*?)(?=^## |\z)/m, 1]
+    jsonl = features[/^- `--jsonl`[^\n]*(?:\n  [^\n]*)*/]
+    reference_url = 'https://github.com/irasutoya-tools/irasutoya-cli/blob/master/docs/usage.md#json-lines-output'
+    reference = File.read(File.expand_path('../docs/usage.md', __dir__))
+    examples = reference[/^### JSON Lines output\n(.*?)(?=^##|\z)/m, 1]
+
+    expect(jsonl).to include('checkout only', '](#download-images-from-a-checkout)', "](#{reference_url})")
+    expect(examples).to include('bundle exec exe/irasutoya random --jsonl')
+    expect(examples).to match(/bundle exec exe\/irasutoya search .+ --jsonl/)
+  end
+
   it 'documents the published gem Ruby requirement beside the installation command' do
     installation = readme[/^## Installation\n(.*?)(?=^## |\z)/m, 1]
 
