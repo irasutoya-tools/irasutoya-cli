@@ -252,6 +252,21 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
           .to output(satisfy { |stdout| result_urls(stdout) == urls }).to_stdout.and output(warning).to_stderr
       end
     end
+
+    ['Content-Length: oops', 'malformed'].each do |header|
+      it "warns once and reconnects after a detail response with #{header.inspect}" do
+        connections = [%w[/search?q=cat /first.html /second.html], ['/third.html']]
+        serve_html(context, connections, malformed_header: header) do |origin|
+          route_search_to(origin)
+          urls = ["#{origin}/first.html", "#{origin}/third.html"]
+          failed_url = "#{origin}/second.html"
+          warning = "warn: Could not fetch result page #{failed_url}: Malformed HTTP response from #{failed_url}\n"
+
+          expect { run_search }
+            .to output(satisfy { |stdout| result_urls(stdout) == urls }).to_stdout.and output(warning).to_stderr
+        end
+      end
+    end
   end
 
   it 'preserves an unrelated body read error' do
@@ -290,6 +305,18 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
         allow(respond(path)).to receive(:read_body).and_raise(Net::ReadTimeout)
 
         expect_cli_error(command, args, "HTML request timed out for https://#{host}#{path}")
+      end
+
+      it 'reports an invalid Content-Length as a CLI error' do
+        respond(path)['content-length'] = 'oops'
+
+        expect_cli_error(command, args, "Malformed HTTP response from https://#{host}#{path}")
+      end
+
+      it 'reports a malformed header line as a CLI error' do
+        allow(http).to receive(:request_get).with(path, headers).and_raise(Net::HTTPBadResponse)
+
+        expect_cli_error(command, args, "Malformed HTTP response from https://#{host}#{path}")
       end
 
       it 'reports a DNS failure as a CLI error' do
@@ -475,12 +502,13 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
     end
   end
 
-  def respond_to_html(socket, path, list, truncated:, oversized: nil, stalled: nil, redirects: {})
+  def respond_to_html(socket, path, list, truncated:, oversized: nil, stalled: nil, redirects: {}, malformed_header: nil)
     expect(socket.gets).to eq("GET #{path} HTTP/1.1\r\n")
     socket.to_enum(:each_line).take_while { |line| line != "\r\n" }
     return socket.write(redirects.fetch(path)) if redirects.key?(path)
     return write_oversized_chunk(socket) if path == oversized
     return socket.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na") if path == stalled
+    return socket.write("HTTP/1.1 200 OK\r\n#{malformed_header}\r\n\r\n") if malformed_header && path == '/second.html'
 
     body = path == '/search?q=cat' ? list : detail
     length = body.bytesize
