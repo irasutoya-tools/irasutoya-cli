@@ -176,7 +176,7 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
       store = OpenSSL::X509::Store.new
       store.add_cert(context.cert)
       allow(Net::HTTP).to receive(:start).and_wrap_original do |start, host, port, **options|
-        start.call(host, port, nil, **options, ipaddr: '127.0.0.1', cert_store: store, read_timeout: 2)
+        start.call(host, port, nil, **options, ipaddr: '127.0.0.1', cert_store: store, open_timeout: 2, read_timeout: 2)
       end
     end
 
@@ -187,6 +187,20 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
 
         expect { run_search }
           .to output(satisfy { |stdout| result_urls(stdout) == urls }).to_stdout.and output('').to_stderr
+      end
+    end
+
+    it 'follows an explicitly empty redirect on the same connection' do
+      expect_html_redirect([%w[/cat.html /next.html]], "Content-Length: 0\r\n")
+    end
+
+    {
+      'a non-empty body' => "Content-Length: 1\r\n",
+      'no declared length' => '',
+      'chunked framing with a zero content length' => "Content-Length: 0\r\nTransfer-Encoding: chunked\r\n"
+    }.each do |framing, response_headers|
+      it "discards the connection without waiting for #{framing}" do
+        expect_html_redirect([['/cat.html'], ['/next.html']], response_headers)
       end
     end
 
@@ -283,6 +297,35 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
 
         expect_cli_error(command, args, "Could not resolve host for https://#{host}#{path}")
       end
+
+      it 'reports a connection refusal as a CLI error' do
+        expect(Net::HTTP).to receive(:start).with(host, 443, any_args).once.and_raise(Errno::ECONNREFUSED)
+
+        expect_cli_error(command, args, "Could not fetch https://#{host}#{path}: #{Errno::ECONNREFUSED.new.message}")
+      end
+
+      it 'reports a TLS handshake failure as a CLI error' do
+        expect(Net::HTTP).to receive(:start).with(host, 443, any_args).once.and_raise(OpenSSL::SSL::SSLError, 'certificate verify failed')
+
+        expect_cli_error(command, args, "Could not fetch https://#{host}#{path}: certificate verify failed")
+      end
+    end
+  end
+
+  {
+    'search' => ['/search?q=cat', Net::HTTPServiceUnavailable.new('1.1', '503', "Service\tUnavailable"),
+                 '503 Service\x09Unavailable'],
+    'random' => ['/cat.html', Net::HTTPNotFound.new('1.1', '404', "Not\tFound"), '404 Not\x09Found'],
+    'download' => ['/cat.html', Net::HTTPNotFound.new('1.1', '404', 'Not Found'), '404 Not Found']
+  }.each do |command, (path, error_response, diagnostic)|
+    it "reports an HTTP error from #{command} as a CLI error without a JSON Lines record" do
+      args = { 'search' => %w[search cat --jsonl], 'random' => %w[random --jsonl],
+               'download' => ['download', page_url, '--output', 'unused'] }.fetch(command)
+      allow(Irasutoya::Cli::Illustration).to receive(:random_url).and_return(page_url) if command == 'random'
+      response = respond(path, error_response)
+      expect(response).not_to receive(:read_body)
+
+      expect_cli_error(command, args, "#{diagnostic} for https://#{host}#{path}")
     end
   end
 
@@ -291,7 +334,7 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
     expect(response).not_to receive(:read_body)
 
     expect { Irasutoya::Cli::Illustration.fetch_page_and_parse(page_url) }
-      .to raise_error(OpenURI::HTTPError, '404 Not Found')
+      .to raise_error(OpenURI::HTTPError, "404 Not Found for #{page_url}")
   end
 
   it 'follows a relative redirect without reading its body' do
@@ -397,7 +440,18 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
     stdout.lines.map { |line| JSON.parse(line).fetch('page_url') }
   end
 
-  def serve_html(context, connections, other_origin: nil, oversized: nil, stalled: nil, truncated: nil)
+  def expect_html_redirect(connections, response_headers)
+    redirect = "HTTP/1.1 302 Found\r\nLocation: /next.html\r\n#{response_headers}\r\n"
+    serve_html(context, connections, redirects: { '/cat.html' => redirect }) do |origin|
+      described_class.with_sessions do
+        document = Irasutoya::Cli::Illustration.fetch_page_and_parse("#{origin}/cat.html")
+        expect(document.url).to eq("#{origin}/next.html")
+        expect(document.at_css('img')['src']).to eq('https://example.com/cat.png')
+      end
+    end
+  end
+
+  def serve_html(context, connections, other_origin: nil, truncated: nil, **responses)
     TCPServer.open('127.0.0.1', 0) do |server|
       origin = "https://#{host}:#{server.addr[1]}"
       list = %w[first second third].map do |name|
@@ -408,7 +462,7 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
       worker = Thread.new do
         connections.each do |paths|
           socket = tls_server.accept
-          paths.each { |path| respond_to_html(socket, path, list, oversized:, stalled:, truncated:) }
+          paths.each { |path| respond_to_html(socket, path, list, truncated:, **responses) }
           expect(socket.gets).to be_nil unless paths.last == truncated
         ensure
           socket&.close
@@ -421,9 +475,10 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
     end
   end
 
-  def respond_to_html(socket, path, list, oversized:, stalled:, truncated:)
+  def respond_to_html(socket, path, list, truncated:, oversized: nil, stalled: nil, redirects: {})
     expect(socket.gets).to eq("GET #{path} HTTP/1.1\r\n")
     socket.to_enum(:each_line).take_while { |line| line != "\r\n" }
+    return socket.write(redirects.fetch(path)) if redirects.key?(path)
     return write_oversized_chunk(socket) if path == oversized
     return socket.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na") if path == stalled
 

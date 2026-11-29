@@ -284,6 +284,13 @@ RSpec.describe Irasutoya::Cli do # rubocop:disable Metrics/BlockLength
         allow(irasuto_link).to receive(:fetch_irasuto) { irasuto }
       end
 
+      it 'reports a search HTTP error with terminal controls escaped' do
+        error = OpenURI::HTTPError.new("503 Service Unavailable\e[2J", nil)
+        allow(Irasutoya::Cli::Illustration).to receive(:search).with(query: 'query').and_raise(error)
+
+        expect { subject }.to raise_error(Thor::Error, '503 Service Unavailable\x1B[2J')
+      end
+
       it_behaves_like 'a command displays irasuto'
 
       it 'upgrades a result page URL before fetching it' do
