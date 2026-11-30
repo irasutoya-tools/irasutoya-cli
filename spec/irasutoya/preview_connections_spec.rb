@@ -304,6 +304,25 @@ RSpec.describe Irasutoya::Cli::Runner do
     end
   end
 
+  it 'warns once for a malformed header line and previews the next image on a fresh connection' do
+    serve_https(
+      [['/malformed.png', '200 OK', { 'malformed' => nil }]],
+      [['/next.png', '200 OK', {}, 'next']]
+    ) do |origin|
+      malformed_url = "#{origin}/malformed.png"
+      allow(Irasutoya::Cli::Illustration).to receive(:random)
+        .and_return(illustration(malformed_url, "#{origin}/next.png"))
+
+      Timeout.timeout(5) { runner.random }
+
+      expect(runner).to have_received(:say)
+        .with("warn: Could not preview #{malformed_url}: wrong header line format", :yellow).once
+      expect(runner).to have_received(:say).with(start_with('warn:'), :yellow).once
+      expect(Net::HTTP).to have_received(:start).twice
+      expect(rendered).to eq(['next'])
+    end
+  end
+
   it 'warns once for an empty response and renders the next image' do
     serve_https(
       [['/empty.png', '200 OK']],
@@ -428,7 +447,10 @@ RSpec.describe Irasutoya::Cli::Runner do
     return unless status
 
     socket.write("HTTP/1.1 #{status}\r\n")
-    { 'Content-Length' => body.bytesize }.merge(headers).each { |name, value| socket.write("#{name}: #{value}\r\n") }
+    { 'Content-Length' => body.bytesize }.merge(headers).each do |name, value|
+      line = value.nil? ? name : "#{name}: #{value}"
+      socket.write("#{line}\r\n")
+    end
     socket.write("\r\n")
     return socket.write(body) unless delay
 
