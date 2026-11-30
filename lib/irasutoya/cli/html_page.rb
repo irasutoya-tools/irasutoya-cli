@@ -30,11 +30,12 @@ module Irasutoya
       end
 
       def fetch_page_and_parse(url)
+        uri = HttpsUrl.parse(url)
+        raise Error, 'HTML request must be on irasutoya.com or www.irasutoya.com' unless PageUrl.allowed_host?(uri.host)
+
         fetch = TransferDeadline.new
         sessions = Thread.current[:irasutoya_html_sessions]
-        fetch.run(FETCH_TIMEOUT, Error, 'HTML fetch deadline exceeded') do
-          fetch_html(HttpsUrl.parse(url), fetch, sessions)
-        end
+        fetch.run(FETCH_TIMEOUT, Error, 'HTML fetch deadline exceeded') { fetch_html(uri, fetch, sessions) }
       end
 
       def parse_show_page(document:)
