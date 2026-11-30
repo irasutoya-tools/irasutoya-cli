@@ -107,6 +107,19 @@ RSpec.describe 'Random selection feed' do
     end
   end
 
+  context 'when the feed returns HTTP 206' do
+    let(:feed) { Net::HTTPPartialContent.new('1.1', '206', 'Partial Content') }
+
+    it 'rejects a partial feed with a usable alternate link before reading its body' do
+      body = %Q(callback({"feed":{"entry":[{"link":[{"rel":"alternate","href":"#{feed_url}"}]}]}});)
+      feed['content-range'] = "bytes 0-#{body.bytesize - 1}/#{body.bytesize + 1}"
+      allow(feed).to receive(:read_body).and_yield(body)
+
+      expect_feed_failure(%w[random --jsonl], "Random selection feed request failed (HTTP 206)\n")
+      expect(feed).not_to have_received(:read_body)
+    end
+  end
+
   context 'when the feed returns HTTP 503' do
     let(:feed) { Net::HTTPServiceUnavailable.new('1.1', '503', 'Service Unavailable') }
 

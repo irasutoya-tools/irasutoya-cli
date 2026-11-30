@@ -98,7 +98,7 @@ module Irasutoya
           limit_error = FeedError.new("Random selection feed response exceeds the #{MAX_FEED_BYTES}-byte limit")
           body = nil
           http.request_get(random_api_path, 'Accept-Encoding' => 'identity') do |response|
-            unless response.is_a?(Net::HTTPSuccess)
+            if response.code == '206' || !response.is_a?(Net::HTTPSuccess)
               raise FeedError, "Random selection feed request failed (HTTP #{response.code})"
             end
 
