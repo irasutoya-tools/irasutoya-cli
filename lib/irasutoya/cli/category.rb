@@ -2,12 +2,14 @@
 
 require 'irasutoya'
 require 'irasutoya/cli/html_page'
+require 'irasutoya/cli/list_page_parser'
 
 module Irasutoya
   module Cli
     class Category < Irasutoya::Category
       extend HtmlPage
       include HtmlPage
+      include ListPageParser
 
       # Irasutoya::Category.all hardcodes `Category.new`, so wrapping it alone would still
       # return plain Irasutoya::Category instances that skip the secure fetcher below.

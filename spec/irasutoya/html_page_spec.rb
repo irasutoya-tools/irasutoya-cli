@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'chunky_png'
+require 'irasutoya/cli/category'
 require 'irasutoya/cli/illustration'
 require 'irasutoya/cli/download'
 require 'irasutoya/cli/preview'
@@ -47,7 +48,7 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
       .to raise_error(Thor::Error, 'HTML response exceeds the 256-byte limit')
   end
 
-  context 'with incomplete search cards' do
+  shared_examples 'a listing with incomplete cards' do
     before do
       stub_const('Irasutoya::Cli::HtmlPage::MAX_BYTES', 512)
       list = <<~HTML
@@ -56,7 +57,7 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
         <div class="box"><a></a><a>Missing URL</a></div>
         #{search_html.sub('/cat.html', '/next.html')}
       HTML
-      allow(respond('/search?q=cat')).to receive(:read_body).and_yield(list)
+      allow(respond(list_path)).to receive(:read_body).and_yield(list)
       allow(respond('/cat.html')).to receive(:read_body).and_yield(detail)
       allow(respond('/next.html')).to receive(:read_body).and_yield(detail)
     end
@@ -64,16 +65,35 @@ RSpec.describe Irasutoya::Cli::HtmlPage do
     let(:expected_urls) { [page_url, "https://#{host}/next.html"] }
 
     it 'prints usable results in order as text' do
-      expect { Irasutoya::Cli::Runner.start(%w[search cat]) }
+      expect { Irasutoya::Cli::Runner.start(command) }
         .to output(satisfy { |stdout| stdout.scan(/^Page URL:    (.+)$/).flatten == expected_urls }).to_stdout
         .and output('').to_stderr
     end
 
     it 'prints usable results in order as JSON Lines' do
-      expect { run_search }
+      expect { Irasutoya::Cli::Runner.start(command + ['--jsonl']) }
         .to output(satisfy { |stdout| result_urls(stdout) == expected_urls }).to_stdout
         .and output('').to_stderr
     end
+  end
+
+  context 'when searching' do
+    let(:list_path) { '/search?q=cat' }
+    let(:command) { %w[search cat] }
+
+    it_behaves_like 'a listing with incomplete cards'
+  end
+
+  context 'when browsing a category' do
+    let(:list_path) { '/search/label/animals' }
+    let(:command) { %w[browse Animals] }
+
+    before do
+      category = Irasutoya::Cli::Category.new(title: 'Animals', list_url: "https://#{host}#{list_path}")
+      allow(Irasutoya::Cli::Category).to receive(:find).with('Animals').and_return(category)
+    end
+
+    it_behaves_like 'a listing with incomplete cards'
   end
 
   it 'skips an oversized detail without a declared length and displays the next result' do
