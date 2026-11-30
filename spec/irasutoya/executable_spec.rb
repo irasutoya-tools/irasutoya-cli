@@ -64,6 +64,38 @@ RSpec.describe 'irasutoya executable' do # rubocop:disable Metrics/BlockLength
     end
   end
 
+  describe 'browse' do
+    let(:run_with_category_directory) do
+      <<~'RUBY'
+        require 'irasutoya/cli/category'
+        require 'nokogiri'
+
+        Irasutoya::Cli::Category.define_singleton_method(:fetch_page_and_parse) do |*|
+          Nokogiri::HTML(<<~HTML)
+            <div id="sidebar-wrapper">
+              <div class="widget">
+                <h2>詳細カテゴリー</h2>
+                <a href="https://www.irasutoya.com/search/label/animals">動物</a>
+              </div>
+            </div>
+          HTML
+        end
+
+        load ARGV.shift
+      RUBY
+    end
+
+    it 'reports an unknown category on stderr and exits with status 1' do
+      stdout, stderr, status = Open3.capture3(
+        RbConfig.ruby, '-e', run_with_category_directory, '--', executable, 'browse', '動物園'
+      )
+
+      expect(stdout).to be_empty
+      expect(stderr).to eq("Category not found: 動物園\n")
+      expect(status.exitstatus).to eq(1)
+    end
+  end
+
   describe 'download' do
     let(:page_url) { 'https://www.irasutoya.com/cat.html' }
 
