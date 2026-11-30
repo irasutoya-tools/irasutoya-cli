@@ -80,6 +80,16 @@ RSpec.describe 'Random selection feed' do
     expect_feed_failure(%w[random --jsonl])
   end
 
+  [['random'], %w[random --jsonl]].each do |args|
+    it "rejects invalid UTF-8 in the alternate href for #{args.join(' ')}" do
+      body = 'callback({"feed":{"entry":[{"link":[{"rel":"alternate","href":"%s"}]}]}});'
+      href = "https://www.irasutoya.com/\xFF.html".b
+      expect(feed).to receive(:read_body).and_yield(body % href)
+
+      expect_feed_failure(args, "Random selection feed response contains invalid UTF-8\n")
+    end
+  end
+
   {
     'an empty feed' => ['callback({"feed":{"entry":[]}});', 'has no usable entry'],
     'an invalid entry' => ['callback({"feed":{"entry":[null]}});', 'has no usable entry'],
