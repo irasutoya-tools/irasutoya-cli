@@ -22,7 +22,7 @@ RSpec.describe 'Gem metadata' do
     expect(gemspec.runtime_dependencies).to include(Gem::Dependency.new('thor', '>= 1.5.0'))
   end
 
-  it 'requires irasutoya 2.0.3 or later within the 2.x series at runtime' do
-    expect(gemspec.runtime_dependencies).to include(Gem::Dependency.new('irasutoya', '~> 2.0', '>= 2.0.3'))
+  it 'requires irasutoya 2.0.4 or later within the 2.x series at runtime' do
+    expect(gemspec.runtime_dependencies).to include(Gem::Dependency.new('irasutoya', '~> 2.0', '>= 2.0.4'))
   end
 end

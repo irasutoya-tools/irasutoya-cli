@@ -12,7 +12,10 @@ their arguments and options, and the output for illustration and category result
 - **Finding pages** starts in
   [`Illustration`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/illustration.rb).
   Search uses the `irasutoya` gem's search and list parsing, while random
-  reads an alternate link from the site's JSONP feed.
+  reads the site's JSONP feed and samples a one-based index using the feed's
+  current total. It reuses the first response when index 1 is selected. Feed
+  requests have a deadline and a byte limit and share the HTTPS connection
+  with the detail request when the origin matches.
 - **Categories and browse** use [`Category`](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/lib/irasutoya/cli/category.rb)
   to wrap the gem's category scraper so it fetches pages through the same secure
   fetcher as search.

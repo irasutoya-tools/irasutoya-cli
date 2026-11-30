@@ -83,6 +83,18 @@ See [FAQ and troubleshooting](https://github.com/irasutoya-tools/irasutoya-cli/b
 for help with missing commands, previews, and download destinations.
 These guides are also published at https://irasutoya-tools.github.io/irasutoya-cli/.
 
+## Configuration
+
+The checkout CLI has no configuration file. Run `bundle exec exe/irasutoya help COMMAND`
+to list a command's options, or see the [CLI reference](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/docs/usage.md)
+for examples.
+
+For inline previews, the checkout CLI selects iTerm2 when `TERM_PROGRAM` is `iTerm.app`.
+Otherwise, it uses Sixel if `img2sixel` is on `PATH`, or falls back to ANSI. The ANSI
+renderer reads PNGs directly and uses ImageMagick (`magick` or `convert` on `PATH`) to
+preview JPEG, GIF, and WebP images. To get metadata without previews, redirect standard
+output or use `--jsonl`.
+
 ## Contributing
 
 Bug reports and pull requests are welcome on GitHub at https://github.com/irasutoya-tools/irasutoya-cli. This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [Contributor Covenant](http://contributor-covenant.org) code of conduct.
