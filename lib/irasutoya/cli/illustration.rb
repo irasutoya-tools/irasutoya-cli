@@ -47,6 +47,9 @@ module Irasutoya
         end
 
         def decode_random_feed(body)
+          body.force_encoding(Encoding::UTF_8)
+          raise FeedError, 'Random selection feed response contains invalid UTF-8' unless body.valid_encoding?
+
           json = body[/\A\s*(?:[a-zA-Z_$][\w$]*\.)*[a-zA-Z_$][\w$]*\s*\((.*)\)\s*;?\s*\z/m, 1]
           raise FeedError, 'Random selection feed response is not valid JSONP' unless json
 
