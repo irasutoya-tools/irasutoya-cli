@@ -72,6 +72,9 @@ module Irasutoya
         end
 
         def decode_random_feed(body)
+          body.force_encoding(Encoding::UTF_8)
+          raise FeedError, 'Random selection feed response contains invalid UTF-8' unless body.valid_encoding?
+
           json = body[/\A\s*(?:[a-zA-Z_$][\w$]*\.)*[a-zA-Z_$][\w$]*\s*\((.*)\)\s*;?\s*\z/m, 1]
           raise FeedError, 'Random selection feed response is not valid JSONP' unless json
 
@@ -117,7 +120,7 @@ module Irasutoya
           limit_error = FeedError.new("Random selection feed response exceeds the #{MAX_FEED_BYTES}-byte limit")
           body = nil
           http.request_get(random_api_path(index), 'Accept-Encoding' => 'identity') do |response|
-            unless response.is_a?(Net::HTTPSuccess)
+            if response.code == '206' || !response.is_a?(Net::HTTPSuccess)
               raise FeedError, "Random selection feed request failed (HTTP #{response.code})"
             end
 

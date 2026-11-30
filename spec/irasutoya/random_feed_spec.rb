@@ -104,6 +104,16 @@ RSpec.describe 'Random selection feed' do
 
   total_results_1 = '"openSearch$totalResults":{"$t":"1"}'
 
+  [['random'], %w[random --jsonl]].each do |args|
+    it "rejects invalid UTF-8 in the alternate href for #{args.join(' ')}" do
+      body = 'callback({"feed":{"entry":[{"link":[{"rel":"alternate","href":"%s"}]}]}});'
+      href = "https://www.irasutoya.com/\xFF.html".b
+      expect(feed).to receive(:read_body).and_yield(body % href)
+
+      expect_feed_failure(args, "Random selection feed response contains invalid UTF-8\n")
+    end
+  end
+
   {
     'an empty feed' => ["callback({\"feed\":{#{total_results_1},\"entry\":[]}});", 'has no usable entry'],
     'an invalid entry' => ["callback({\"feed\":{#{total_results_1},\"entry\":[null]}});", 'has no usable entry'],
@@ -140,6 +150,32 @@ RSpec.describe 'Random selection feed' do
     expect(Random).not_to receive(:rand)
 
     expect_feed_failure(%w[random --jsonl], "Random selection feed response has no usable total result count\n")
+  end
+
+  context 'when the feed returns HTTP 206' do
+    let(:feed) { Net::HTTPPartialContent.new('1.1', '206', 'Partial Content') }
+
+    it 'rejects a partial feed with a usable alternate link before reading its body' do
+      body = %(callback({"feed":{"openSearch$totalResults":{"$t":"1"},) +
+             %("entry":[{"link":[{"rel":"alternate","href":"#{feed_url}"}]}]}});)
+      feed['content-range'] = "bytes 0-#{body.bytesize - 1}/#{body.bytesize + 1}"
+      allow(feed).to receive(:read_body).and_yield(body)
+
+      expect_feed_failure(%w[random --jsonl], "Random selection feed request failed (HTTP 206)\n")
+      expect(feed).not_to have_received(:read_body)
+    end
+  end
+
+  it 'rejects HTTP 206 from the selected index before reading its body' do
+    stub_count_only(count: 2)
+    allow(Random).to receive(:rand).with(2).and_return(1)
+    partial_feed = Net::HTTPPartialContent.new('1.1', '206', 'Partial Content')
+    expect(http).to receive(:request_get).with(
+      '/feeds/posts/summary?start-index=2&max-results=1&alt=json-in-script', headers
+    ).and_yield(partial_feed)
+    expect(partial_feed).not_to receive(:read_body)
+
+    expect_feed_failure(%w[random --jsonl], "Random selection feed request failed (HTTP 206)\n")
   end
 
   context 'when the feed returns HTTP 503' do
