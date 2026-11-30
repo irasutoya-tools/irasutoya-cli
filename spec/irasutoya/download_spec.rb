@@ -325,6 +325,16 @@ RSpec.describe 'irasutoya download' do
     expect(http).to have_received(:finish).once
   end
 
+  it 'reports a malformed header line and keeps only the completed image' do
+    allow(http).to receive(:request_get).with(URI.parse(image_urls.last).request_uri, request_headers) do
+      socket = Net::BufferedIO.new(StringIO.new("HTTP/1.1 200 OK\r\nmalformed\r\n\r\n"))
+      Net::HTTPResponse.read_new(socket)
+    end
+
+    expect_failed_download('wrong header line format')
+    expect(http).to have_received(:finish).once
+  end
+
   it 'reports the failed URL and discards the partial image when a read times out' do
     response = stub_image(image_urls.last, image_data.last)
     error = Net::ReadTimeout.new
