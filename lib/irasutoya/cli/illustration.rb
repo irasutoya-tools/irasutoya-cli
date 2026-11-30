@@ -32,8 +32,27 @@ module Irasutoya
       class << self
         private
 
+        # The feed's total count can only be learned by fetching it, so the first fetch always
+        # targets index 1; when that also lands the randomly chosen index, it is reused instead
+        # of fetching the same entry again.
         def random_url
-          feed = decode_random_feed(fetch_random_feed)
+          feed = decode_random_feed(fetch_random_feed(1))
+          count = feed_count(feed)
+          raise FeedError, 'Random selection feed has no entries' if count.zero?
+          raise FeedError, 'Random selection feed response has no usable total result count' if count.negative?
+
+          index = Random.rand(count) + 1
+          feed = decode_random_feed(fetch_random_feed(index)) unless index == 1
+          entry_alternate_url(feed)
+        end
+
+        def feed_count(feed)
+          Integer(feed.dig(:feed, :'openSearch$totalResults', :$t).to_s, 10)
+        rescue TypeError, ArgumentError
+          raise FeedError, 'Random selection feed response has no usable total result count'
+        end
+
+        def entry_alternate_url(feed)
           unless feed in { feed: { entry: [Hash => entry, *] } }
             raise FeedError, 'Random selection feed response has no usable entry'
           end
@@ -53,16 +72,19 @@ module Irasutoya
           json = body[/\A\s*(?:[a-zA-Z_$][\w$]*\.)*[a-zA-Z_$][\w$]*\s*\((.*)\)\s*;?\s*\z/m, 1]
           raise FeedError, 'Random selection feed response is not valid JSONP' unless json
 
-          JSON.parse(json, symbolize_names: true)
+          feed = JSON.parse(json, symbolize_names: true)
+          raise FeedError, 'Random selection feed response must contain a JSON object' unless feed.is_a?(Hash)
+
+          feed
         rescue JSON::ParserError
           raise FeedError, 'Random selection feed response contains invalid JSON'
         end
 
-        def fetch_random_feed
+        def fetch_random_feed(index)
           deadline = TransferDeadline.new
           sessions = Thread.current[:irasutoya_html_sessions]
           deadline.run(FEED_TIMEOUT, FeedError, 'Random selection feed deadline exceeded') do
-            request_random_feed(deadline, sessions)
+            request_random_feed(deadline, sessions, index)
           end
         rescue Timeout::Error
           raise FeedError, 'Random selection feed request timed out'
@@ -70,10 +92,10 @@ module Irasutoya
           raise FeedError, connection_error_message(e)
         end
 
-        def request_random_feed(deadline, sessions)
+        def request_random_feed(deadline, sessions, index)
           uri = URI('https://www.irasutoya.com')
           with_page_connection(uri, sessions) do |http|
-            deadline.with_connection(http) { read_random_feed(http) }
+            deadline.with_connection(http) { read_random_feed(http, index) }
           end
         end
 
@@ -88,10 +110,10 @@ module Irasutoya
           end
         end
 
-        def read_random_feed(http)
+        def read_random_feed(http, index)
           limit_error = FeedError.new("Random selection feed response exceeds the #{MAX_FEED_BYTES}-byte limit")
           body = nil
-          http.request_get(random_api_path, 'Accept-Encoding' => 'identity') do |response|
+          http.request_get(random_api_path(index), 'Accept-Encoding' => 'identity') do |response|
             if response.code == '206' || !response.is_a?(Net::HTTPSuccess)
               raise FeedError, "Random selection feed request failed (HTTP #{response.code})"
             end
@@ -99,6 +121,10 @@ module Irasutoya
             body = ResponseBody.read(response, http, max_bytes: MAX_FEED_BYTES, limit_error: limit_error)
           end
           body
+        end
+
+        def random_api_path(index)
+          "/feeds/posts/summary?start-index=#{index}&max-results=1&alt=json-in-script"
         end
       end
     end

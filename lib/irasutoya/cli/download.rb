@@ -102,21 +102,46 @@ module Irasutoya
         end
 
         def link_next(source, stem, extension, next_suffixes)
-          filename = fit_stem(stem, extension) + extension
-          next_suffixes[filename].step do |index|
-            ending = index.zero? ? extension : "-#{index}#{extension}"
-            path = link(source, stem, ending)
-            next_suffixes[filename] = index + 1
-            return path
-          rescue Errno::EEXIST
-            next
-          end
+          stem = fit_stem(stem, extension)
+          filename = stem + extension
+          start = next_suffixes[filename]
+          path = claim(source, stem, extension) if start.zero?
+          path, next_suffix = path ? [path, 1] : link_numbered(source, stem, extension, next_suffixes, [1, start].max)
+          next_suffixes[filename] = next_suffix
+          path
         end
 
         private
 
+        def link_numbered(source, stem, extension, next_suffixes, start)
+          Enumerator.produce(10**(start.to_s.length - 1)) { |first| first * 10 }.each do |first|
+            ending = "-#{first}#{extension}"
+            fitted_stem = fit_stem(stem, ending)
+            # Every suffix in this digit range leaves the same space for the stem.
+            key = [fitted_stem, ending]
+            limit = first * 10
+            candidate = [first, start, next_suffixes[key]].max
+            path, next_suffix = claim_numbered(source, fitted_stem, extension, candidate...limit)
+            next_suffixes[key] = next_suffix if candidate < limit
+            return [path, next_suffix] if path
+          end
+        end
+
+        def claim_numbered(source, stem, extension, indices)
+          indices.each do |index|
+            path = claim(source, stem, "-#{index}#{extension}")
+            return [path, index + 1] if path
+          end
+          [nil, indices.end]
+        end
+
+        def claim(source, stem, ending)
+          link(source, stem, ending)
+        rescue Errno::EEXIST
+          nil
+        end
+
         def link(source, stem, ending)
-          stem = fit_stem(stem, ending)
           path = File.join(@directory, "#{stem}#{ending}")
           path.tap { File.link(source, path) }
         rescue Errno::ENAMETOOLONG => e

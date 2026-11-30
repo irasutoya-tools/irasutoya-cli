@@ -5,6 +5,7 @@ require 'chunky_png'
 require 'fileutils'
 require 'irasutoya'
 require 'irasutoya/cli/download'
+require 'irasutoya/cli/suffix_cache'
 require 'json'
 require 'nokogiri'
 require 'irasutoya/cli/preview'
@@ -244,6 +245,34 @@ RSpec.describe 'irasutoya download' do
       expect(paths.map { |path| File.binread(path) }).to eq(image_data)
       expect(Dir.children(directory)).to match_array(names)
     end
+  end
+
+  it 'shares numbered suffix progress across 100 distinct unsuffixed filenames' do
+    FileUtils.mkdir_p(directory)
+    sources = %w[original replacement].map do |content|
+      File.join(@workspace, content).tap { |path| File.binwrite(path, content) }
+    end
+    prefix = 'a' * 248
+    filenames = Array.new(100) { |index| format('%s%03d.png', prefix, index) }
+    download = Irasutoya::Cli::Download.new(page_url, directory)
+    next_suffixes = Irasutoya::Cli::SuffixCache.new
+    allow(File).to receive(:link).and_call_original
+
+    original, replacement = sources.map do |source|
+      filenames.map { |filename| download.send(:link_image, source, filename, next_suffixes) }
+    end
+
+    expect(File).to have_received(:link).with(sources.first, anything).exactly(100).times
+    expect(File).to have_received(:link).with(sources.last, anything).exactly(100).times
+    expect(original.map { |path| File.basename(path) }).to eq(filenames)
+    numbered = (1..100).map do |index|
+      ending = "-#{index}.png"
+      "#{(prefix + '0')[0, 255 - ending.bytesize]}#{ending}"
+    end
+    expect(replacement.map { |path| File.basename(path) }).to eq(numbered)
+    expect(Dir.children(directory)).to match_array(filenames + numbered)
+    expect(original.map { |path| File.binread(path) }).to all(eq('original'))
+    expect(replacement.map { |path| File.binread(path) }).to all(eq('replacement'))
   end
 
   it 'fits complete multibyte characters to the destination limit across a suffix digit boundary' do
