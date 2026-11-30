@@ -136,8 +136,8 @@ module Irasutoya
         origin = [uri.scheme, uri.hostname&.downcase, uri.port]
         deadline.with_connection(session(uri, origin), &)
         completed = true
-      rescue Net::HTTPExceptions, Net::HTTPHeaderSyntaxError, EOFError, SocketError, OpenSSL::SSL::SSLError,
-             Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout,
+      rescue Net::HTTPExceptions, Net::HTTPHeaderSyntaxError, Net::HTTPBadResponse,
+             EOFError, SocketError, OpenSSL::SSL::SSLError, Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout,
              Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ECONNABORTED, Errno::EPIPE,
              Errno::ETIMEDOUT, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
         raise ResponseError, e.message
