@@ -881,6 +881,26 @@ RSpec.describe 'irasutoya download' do
     let(:input_path) { File.join(@workspace, 'pages.txt') }
     let(:second_url) { 'https://www.irasutoya.com/2026/01/dog.html' }
 
+    it 'reports a broken progress pipe once and stops before fetching the next page' do
+      original_stdout = $stdout
+      File.write(input_path, "#{page_url}\n#{second_url}\n")
+      expect(Irasutoya::IrasutoLink).not_to receive(:new).with(title: nil, show_url: second_url)
+
+      IO.pipe do |reader, writer|
+        reader.close
+        writer.sync = true
+        $stdout = writer
+        expect do
+          expect { run_list('--input', input_path) }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+        end.to output("Could not write download progress: #{Errno::EPIPE.new.message}\n").to_stderr
+      end
+
+      expect(Dir.children(directory)).to eq(['cat.png'])
+      expect(File.binread(File.join(directory, 'cat.png'))).to eq(image_data.first)
+    ensure
+      $stdout = original_stdout
+    end
+
     shared_examples 'a bounded URL list' do
       let(:oversized_line) { 'é' * 12_289 }
 
