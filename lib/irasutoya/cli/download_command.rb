@@ -21,10 +21,10 @@ module Irasutoya
         @metadata = metadata
       end
 
-      def run(&progress)
+      def run(&)
         validate!
         ImageTransfer.with_sessions do |transfer|
-          download_target(transfer) { |path| report_progress(path, &progress) }
+          download_target(transfer) { |path| report_progress(path, &) }
         end
       rescue ProgressOutputError => e
         raise Thor::Error, TerminalOutput.escape_controls("Could not write download progress: #{e.message}")

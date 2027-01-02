@@ -119,11 +119,11 @@ module Irasutoya
         end
       end
 
-      def request(uri, max_bytes, deadline, &on_chunk)
+      def request(uri, max_bytes, deadline, &)
         redirect = nil
         with_connection(uri, deadline) do |http|
           http.request_get(uri.request_uri, 'Accept-Encoding' => 'identity') do |response|
-            next stream_image(response, http, max_bytes, &on_chunk) unless REDIRECT_CODES.include?(response.code)
+            next stream_image(response, http, max_bytes, &) unless REDIRECT_CODES.include?(response.code)
 
             redirect = response
             return redirect unless empty_body?(response)

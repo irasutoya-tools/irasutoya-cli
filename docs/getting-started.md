@@ -42,7 +42,7 @@ finds.
 
 The installed gem (version 1.0.1) does not include the `download` command
 or the `--jsonl` option used below. To use them, run the CLI from a checkout,
-which requires Ruby 3.3 or newer. Use the Ruby and Bundler versions listed
+which requires Ruby 3.4 or newer. Use the Ruby and Bundler versions listed
 in the [checkout setup instructions](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/README.md#download-images-from-a-checkout),
 then run:
 
