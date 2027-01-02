@@ -76,10 +76,10 @@ module Irasutoya
         say "warn: Could not preview #{escape_controls(image_url)}: #{escape_controls(e.message)}", :yellow
       end
 
-      def with_preview_sessions(&block)
+      def with_preview_sessions(&)
         ImageTransfer.with_sessions do |transfer|
           @preview_transfer = transfer
-          PreviewConversion.with_command_cache { with_renderer_cache(&block) }
+          PreviewConversion.with_command_cache { with_renderer_cache(&) }
         end
       end
 

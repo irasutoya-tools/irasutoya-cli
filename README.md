@@ -50,7 +50,7 @@ Run `irasutoya random` to browse a randomly selected illustration or
 ## Download images from a checkout
 
 The `download` command requires a checkout when using the 1.0.1 release.
-The checkout requires Ruby 3.3 or newer. To match the development environment,
+The checkout requires Ruby 3.4 or newer. To match the development environment,
 use the Ruby version in [.ruby-version](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/.ruby-version)
 and the Bundler version under `BUNDLED WITH` in [Gemfile.lock](https://github.com/irasutoya-tools/irasutoya-cli/blob/master/Gemfile.lock), then run:
 
